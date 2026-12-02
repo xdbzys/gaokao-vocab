@@ -1,11 +1,11 @@
 {
   "version": "3.6.4",
-  "versionCode": 364,
+  "versionCode": 365,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4733791,
-  "apkSha256": "d2ffbcbce08e109390667c8d592520b69054fe02426238d387bcbf2abcf57ade",
+  "apkSize": 4733807,
+  "apkSha256": "82187cd6063fc78d3fbb1b64b541b92d2c308ac15380b0af5a432edb21465af6",
   "changelog": "【v3.6.4】修复背诵题干词性错配\n· 修复 · 背诵题干词性跟随答案义项：高频核心义、熟词生义分别按同源词性表取词性，消除「题干标 n.、答案却是 v.」的错配（如 book 生义「预订」现题干标 v.、address 生义「解决」标 v.）"
 }
