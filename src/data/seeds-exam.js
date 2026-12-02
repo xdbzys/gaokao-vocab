@@ -255,7 +255,7 @@ export const seedWordsExam = [
   ['organize', 'v.', '组织；安排', '真题', ['真题词频2次'], ['组织；安排'], ['The students organized a charity event for the elderly.|||学生们为老人组织了一场慈善活动。']],
   ['favor', 'n./v.', 'n.好意；v.偏爱', '真题', ['真题词频2次'], ['n.好意；v.偏爱'], ['The new policy is in favor of environmental protection.|||新政策有利于环境保护。']],
   ['publish', 'v.', '出版；发行', '真题', ['真题词频2次'], ['出版；发行'], ['The research findings were published in a scientific journal.|||研究结果发表在一本科学期刊上。']],
-  ['weigh', 'v.', '称（重量）；重达', '真题', ['真题词频2次'], ['称（重量）；重达'], ['The doctor weighed the baby on the small scale.|||医生对婴儿进行了小规模的称重。']],
+  ['weigh', 'v.', '称（重量）；重达', '真题', ['真题词频2次'], ['称（重量）；重达'], ['The doctor weighed the baby on the small scale.|||医生用小秤给婴儿称了体重。']],
   ['credit', 'n.', '信用', '真题', ['真题词频2次'], ['信用'], ['She deserves credit for the success of the project.|||项目的成功归功于她。']],
   ['deliver', 'v.', '递送；发表（演讲）', '真题', ['真题词频2次'], ['递送；发表（演讲）'], ['The company promises to deliver products within two days.|||公司承诺两天内送货。']],
   ['spread', 'v.', '延伸；传播', '真题', ['真题词频2次'], ['延伸；传播'], ['The rumor spread quickly throughout the school.|||谣言迅速传遍全校。']],
