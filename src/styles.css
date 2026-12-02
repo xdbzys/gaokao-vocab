@@ -483,6 +483,9 @@ textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
 
 .listItemMain { flex: 1; min-width: 0; }
 
+/* v3.6.3：搜索命中考点时展示的片段 */
+.pointSnippet { margin: 3px 0 0; font-size: 12px; line-height: 1.5; color: var(--primary); opacity: 0.92; }
+
 .listItemTitle {
   display: flex;
   align-items: center;
