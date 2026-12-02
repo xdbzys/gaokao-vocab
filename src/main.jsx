@@ -4,6 +4,7 @@ import { Capacitor, Filesystem, Directory, Encoding } from './vendor/native-brid
 import './styles.css';
 import { adjToAdverbRules, comparativeRules, pastTenseRules, irregularVerbs, presentParticipleRules, nounPluralRules } from './vendor/wordTransformations';
 import { CORE_MEANINGS } from './coreMeanings';
+import { CORE_POS_TABLE, FAM_POS_TABLE } from './data/answer-pos';
 
 import { SFX_CORRECT, SFX_WRONG } from './sfx';
 
@@ -103,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.6.1';
+const APP_VERSION = '3.6.4';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -115,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 347;
+const APP_VERSION_CODE = 350;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -1137,12 +1138,21 @@ function senseTokens(s) {
     .map(function (x) { return x.trim(); })
     .filter(function (x) { return /[\u4e00-\u9fa5]/.test(x) && x.length >= 2; });
 }
+// 归一化单个义项片段：去词性/括号/标点/句尾"的"，用于精确比对
+function normSenseFrag(s) {
+  return String(s || '')
+    .replace(/^[a-zA-Z]+\.\s*/, '')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[\s,，、.．;；]/g, '')
+    .replace(/的$/, '')
+    .trim();
+}
+// v3.6.2 修复：片段级"完全相等"比对，替代原先的双向子串模糊匹配。
+// 旧规则下"重的"(核心义)会被"严重的"(生义片段)包含而误命中，导致核心义被标成熟词生义。
 function tokensOverlap(aTerms, bTerms) {
-  return aTerms.some(function (a) {
-    return bTerms.some(function (b) {
-      return a === b || (a.length >= 2 && b.indexOf(a) >= 0) || (b.length >= 2 && a.indexOf(b) >= 0);
-    });
-  });
+  var as = aTerms.map(normSenseFrag).filter(Boolean);
+  var bs = bTerms.map(normSenseFrag).filter(Boolean);
+  return as.some(function (a) { return bs.some(function (b) { return a === b; }); });
 }
 // 判断某个义项是否为该词的高频核心义（与核心释义串逐片段比对）
 function isCoreSense(term, sense) {
@@ -1159,9 +1169,13 @@ function isFamiliarSense(term, sense) {
   return a.length > 0 && b.length > 0 && tokensOverlap(a, b);
 }
 // 义项类别：'core' 高频核心义 / 'familiar' 熟词生义 / 'normal' 一般义项
+// v3.6.2 修复：核心义必须优先于熟词生义判定。原逻辑先判 familiar，
+// 而熟词生义串里普遍混入了该词的核心常用义（如 address 的"地址"、
+// absorb 的"吸收"），导致高频核心义被错标成"熟词生义"。
+// 语义上：一个义项若同时命中核心义与生义串，它就是"熟义"而非"生义"，应归 core。
 function senseClass(term, sense) {
-  if (isFamiliarSense(term, sense)) return 'familiar';
   if (isCoreSense(term, sense)) return 'core';
+  if (isFamiliarSense(term, sense)) return 'familiar';
   return 'normal';
 }
 
@@ -1189,11 +1203,21 @@ function senseExamEvidence(term, sense) {
 }
 // 某词是否有义项级真题证据（用于界面上切换标注口径）
 function hasSenseEvidence(term) { return !!(SENSE_FREQ[String(term || '').toLowerCase().trim()] || []).length; }
-// 出题用的中文答案（简短）：高频义=核心释义；熟词生义=生义首片段；随机=从义项里稳定取一个
+// v3.6.2：取熟词生义串里"剔除核心常用义之后"的真·生义片段。
+// 生义串首片段常是核心义（address→"地址"、absorb→"吸收"），直接取[0]会考到熟义。
+function familiarSenseTokens(term) {
+  var fam = FAMILIAR_MAP[String(term || '').toLowerCase().trim()] || '';
+  var all = senseTokens(fam);
+  if (!all.length) return [];
+  var core = CORE_MEANINGS[String(term || '').toLowerCase().trim()] || '';
+  var ctoks = senseTokens(core).map(normSenseFrag).filter(Boolean);
+  var real = all.filter(function (t) { return ctoks.indexOf(normSenseFrag(t)) < 0; });
+  return real.length ? real : all; // 全部都是核心义时退回原串，避免空答案
+}
+// 出题用的中文答案（简短）：高频义=核心释义；熟词生义=真·生义首片段；随机=从义项里稳定取一个
 function pickSenseForQuiz(term, meaning, scope, salt) {
   if (scope === 'familiar') {
-    var fam = FAMILIAR_MAP[String(term || '').toLowerCase().trim()] || '';
-    var ft = senseTokens(fam);
+    var ft = familiarSenseTokens(term);
     if (ft.length) return sanitizeCore(ft[0]);
     return coreOf(term, meaning);
   }
@@ -1207,6 +1231,49 @@ function pickSenseForQuiz(term, meaning, scope, salt) {
     return sanitizeCore(toks[Math.abs(h) % toks.length]);
   }
   return coreOf(term, meaning); // highfreq 默认：核心高频义
+}
+
+/* v3.6.4 修复「题干词性 vs 答案义项词性不匹配」。
+   题干词性此前显示 item.pos（词条整体词性，常是 "n. v." 这种合并值），
+   而答案却是 pickSenseForQuiz 挑出的单个义项（如熟词生义「预订」是 v.），
+   于是出现「题干标 n.、答案却是动词义」的错配。
+   posOfSense 拿最终答案文本回到完整义项串里定位它落在哪条义项，取那条义项自带的词性前缀；
+   primaryPos 在定位不到时回退到词条主词性的第一个词性。两者保证题干词性与答案义项一致。 */
+function posOfSense(meaningFull, answer) {
+  // 宽松分词：保留单字中文片段。senseTokens 会丢弃长度<2 的片段，
+  // 导致「熊」「书」这类单字义项定位不到词性而误回退到主词性。
+  var loose = function (t) {
+    return String(t || '')
+      .replace(/^[a-zA-Z]+\.\s*/, '')
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .split(/[，,、\s；;]+/)
+      .map(function (x) { return normSenseFrag(x); })
+      .filter(Boolean);
+  };
+  var aToks = loose(answer);
+  if (!aToks.length) return '';
+  var senses = splitSenses(meaningFull);
+  var bestPos = '', bestScore = 0;
+  for (var i = 0; i < senses.length; i++) {
+    var m = senses[i].match(/^\s*([a-zA-Z]+\.)\s*/);
+    if (!m) continue;
+    var sToks = loose(senses[i]);
+    var score = 0;
+    for (var a = 0; a < aToks.length; a++) {
+      for (var s = 0; s < sToks.length; s++) {
+        if (aToks[a] === sToks[s]) score += 3;                          // 片段完全相等
+        else if (aToks[a].length >= 2 && sToks[s].indexOf(aToks[a]) >= 0) score += 2;
+        else if (sToks[s].length >= 2 && aToks[a].indexOf(sToks[s]) >= 0) score += 1;
+      }
+    }
+    // 取重叠得分最高的义项词性；同分时靠前的义项优先（词库义项按常用度排序）
+    if (score > bestScore) { bestScore = score; bestPos = m[1].toLowerCase().replace(/^a\.$/, 'adj.').replace(/^ad\.$/, 'adv.'); }
+  }
+  return bestPos;
+}
+function primaryPos(pos) {
+  var m = String(pos || '').match(/^\s*([a-zA-Z]+\.)/);
+  return m ? m[1].toLowerCase().replace(/^a\.$/, 'adj.').replace(/^ad\.$/, 'adv.') : '';
 }
 // 高考义项精简：仅保留可判定为「核心义 / 熟词生义」的义项。
 // 若该词根本没有核心/生义数据（如用户导入词），则保留原义项，绝不臆断删除。
@@ -1455,6 +1522,88 @@ function initMasterVocab(mod) {
 let _enrichMod = null;
 let _enrichLoading = false;
 
+/* v3.6.3：高考考点搜索索引 —— 从 wordEnrichment 提取「考点 + 搭配 + to do/doing + 介词用法」，
+   构建 关键词→词条 的倒排索引，让词库搜索能命中考点文本（如搜「动名词」「后接doing」「介词」）。
+   数据已在懒加载的 wordEnrichment 内，不新增网络请求、不增加包体。 */
+let POINT_INDEX = null;          // { word: '考点串' }
+let POINT_INVERTED = null;       // { 片段token: Set(word) }
+let POINT_READY = false;
+
+/** 把一个考点评串切成可检索的中文/英文 token（用于倒排索引与高亮片段） */
+function _pointTokens(text) {
+  var s = String(text || '').toLowerCase();
+  var toks = [];
+  // 中文两字及以上片段
+  var zh = s.match(/[\u4e00-\u9fff]{2,6}/g) || [];
+  // 英文短语 / to do / doing 等
+  var en = s.match(/[a-z]+(?:\s+(?:to\s+do|doing|sth|sb))?/g) || [];
+  for (var i = 0; i < zh.length; i++) toks.push(zh[i]);
+  for (var j = 0; j < en.length; j++) if (en[j].length >= 2) toks.push(en[j]);
+  return toks;
+}
+
+/** 从 wordEnrichment 数据构建考点搜索索引（加载完成后调用一次） */
+function buildPointIndex() {
+  if (POINT_READY) return;
+  try {
+    var raw = (_enrichMod && _enrichMod.default) || null;
+    if (!raw) return;
+    var idx = {}, inv = {};
+    Object.keys(raw).forEach(function (w) {
+      var d = raw[w] || {};
+      var pts = (d.examPoints || []).filter(Boolean).map(String);
+      var cols = (d.collocations || []).filter(Boolean).map(String);
+      var all = Array.from(new Set(pts.concat(cols)));
+      if (!all.length) return;
+      var text = all.join('；');
+      idx[w.toLowerCase()] = text;
+      var toks = _pointTokens(text);
+      for (var i = 0; i < toks.length; i++) {
+        var t = toks[i];
+        if (!inv[t]) inv[t] = [];
+        if (inv[t].indexOf(w.toLowerCase()) < 0) inv[t].push(w.toLowerCase());
+      }
+    });
+    POINT_INDEX = idx;
+    POINT_INVERTED = inv;
+    POINT_READY = true;
+  } catch (e) {
+    console.warn('[考点索引] 构建失败（不影响其他功能）', e);
+  }
+}
+
+/**
+ * 搜索高考考点：返回考点文本里命中 q 的词条集合。
+ * @param {string} q 小写查询词
+ * @returns {Set<string>|null} 命中的单词集合（小写），索引未就绪返回 null
+ */
+function searchPointWords(q) {
+  if (!POINT_READY || !q) return null;
+  var hits = new Set();
+  // 直接文本匹配（覆盖短语/长片段）
+  try {
+    Object.keys(POINT_INDEX).forEach(function (w) {
+      if (POINT_INDEX[w].toLowerCase().indexOf(q) >= 0) hits.add(w);
+    });
+  } catch (e) {}
+  return hits;
+}
+
+/**
+ * 取某词的考点命中片段（用于在搜索结果里展示命中的考点）。
+ */
+function getPointSnippet(term, q, maxLen) {
+  if (!POINT_READY) return '';
+  var text = POINT_INDEX[String(term || '').toLowerCase()];
+  if (!text) return '';
+  var ql = String(q || '').toLowerCase();
+  var pos = text.toLowerCase().indexOf(ql);
+  if (pos < 0) return '';
+  var start = Math.max(0, pos - 8);
+  var frag = text.slice(start, start + (maxLen || 42));
+  return (start > 0 ? '…' : '') + frag + (start + (maxLen || 42) < text.length ? '…' : '');
+}
+
 /**
  * 取某个词的拓展信息（词根、词缀、联想）。
  * 数据模块没就绪时返回 null —— 调用方本来就用 `enrichment && ...` 做守卫，
@@ -1473,6 +1622,7 @@ function loadEnrichment() {
   _enrichLoading = true;
   import('./vendor/wordEnrichment').then(function (mod) {
     _enrichMod = mod;
+    buildPointIndex();   // v3.6.3：构建考点搜索索引
     _enrichLoading = false;
     _emitBookData();   // 让详情页 / 闪卡重新渲染，把词根词缀补上
   }).catch(function (e) {
@@ -5313,6 +5463,8 @@ function App() {
   const [examFreqReady, setExamFreqReady] = useState(false);
   useEffect(() => {
     let alive = true;
+    // v3.6.3：加载考点/搭配/to do-doing 数据，构建搜索索引并让详情页考点可用（幂等）
+    loadEnrichment();
     import('./data/familiar-map').then(function (fm) { FAMILIAR_MAP = fm.FAMILIAR_MAP || {}; }).catch(function () {});
     import('./data/sense-freq').then(function (sf) {
       SENSE_FREQ = sf.SENSE_FREQ || {};
@@ -7074,10 +7226,14 @@ function App() {
   // 词库页词汇列表（用于词库浏览，受搜索影响；v2.70.0 用防抖后的搜索词计算）
   const filteredItems = useMemo(() => {
     const q = searchDebounced.trim().toLowerCase();
+    // v3.6.3：考点搜索索引命中集（搜「动名词」「后接doing」「介词」等考点/搭配/to do-doing）
+    const pointHits = q ? searchPointWords(q) : null;
     let items = libraryActiveBook.items.filter(item => {
       const posOk = posFilter === '全部' || getPosCategory(item.pos) === posFilter;
       const typeOk = typeFilter === '全部' || item.type === typeFilter;
-      const searchOk = !q || `${item.term}${item.meaning}${item.pos}`.toLowerCase().includes(q);
+      const baseOk = `${item.term}${item.meaning}${item.pos}`.toLowerCase().includes(q);
+      const pointOk = !!(pointHits && pointHits.has(String(item.term || '').toLowerCase()));
+      const searchOk = !q || baseOk || pointOk;
       return posOk && typeOk && searchOk;
     });
     // 有搜索词时按相关度排序：最接近的放最前面
@@ -7103,6 +7259,9 @@ function App() {
           } else {
             score = 800; // 普通包含：搜 act → character
           }
+        } else if (pointHits && pointHits.has(term)) {
+          // v3.6.3：考点里含英文 to do / doing 等（搜 doing → suggest/worth/allow）
+          score = 620;
         }
 
         // === 中文释义匹配 ===
@@ -7120,6 +7279,8 @@ function App() {
             score = 580; // 义项前缀匹配：搜 放 → 放弃
           } else if (meaning.includes(q)) {
             score = 500; // 释义包含（含词性前缀等）
+          } else if (pointHits && pointHits.has(term)) {
+            score = 420; // v3.6.3：考点/搭配命中：搜「动名词」「后接doing」「介词」
           } else {
             score = 100; // 仅词性/音标等匹配
           }
@@ -7149,6 +7310,18 @@ function App() {
   // 统一入口，题目、选项、判分三处共用同一答案，保证一致。
   const meaningScopeNow = settings.meaningScope || 'highfreq';
   const quizAnswer = (item) => pickSenseForQuiz(item && item.term, item && item.meaning, meaningScopeNow, learnActiveBook && learnActiveBook.id);
+  // v3.6.4：题干词性跟随答案义项，而非词条整体 pos（避免「题干 n. / 答案 v.」错配）。
+  // 优先查与答案同源的词性表（核心义→CORE_POS_TABLE、生义→FAM_POS_TABLE），
+  // random 与缺表时用 posOfSense 在完整义项串里按评分定位，最后回退主词性。
+  const quizPos = (item) => {
+    if (!item) return '';
+    const key = String(item.term || '').toLowerCase().trim();
+    let pos = '';
+    if (meaningScopeNow === 'familiar') pos = FAM_POS_TABLE[key] || '';
+    else if (meaningScopeNow === 'highfreq') pos = CORE_POS_TABLE[key] || '';
+    if (!pos) pos = posOfSense(item.meaningFull || item.meaning, quizAnswer(item));
+    return pos || primaryPos(item.pos);
+  };
 
   // 问题1：4个选项（1正确+3干扰项）—— 根据难度模式选择干扰项策略
   // v2.56.0 修复：答题前后选项刷新（困难模式"选项词汇"与答题选项不一致）。
@@ -8346,7 +8519,10 @@ function App() {
   async function checkCloudUpdate(silent = false) {
     setCheckingUpdate(true);
     setUpdateInfo(null);
-    if (!silent) setCloudStatus('正在检查更新...');
+    if (!silent) {
+      const nc0 = nativePkgVersionCode();
+      setCloudStatus('正在检查更新…（本机 v' + (nativePkgVersionName() || APP_VERSION) + ' / code ' + (nc0 > 0 ? nc0 : APP_VERSION_CODE) + '）');
+    }
 
     async function fetchFromRaw() {
       const url = `${UPDATE_SERVER_RAW}?_t=${Date.now()}`;
@@ -8498,9 +8674,13 @@ function App() {
           pkgHint: pkgHint,
         });
         if (!silent) {
+          /* v3.6.3：把本机/线上版本同时显示出来，避免"点了没反应、不知道差在哪" */
+          const localName = nativeName || APP_VERSION;
           setCloudStatus(hasUpdate
-            ? (pkgOutdated ? `需要安装新版安装包 v${version}（${pkgHint}）` : `发现新版本 v${version}`)
-            : '已是最新版本');
+            ? (pkgOutdated
+                ? `需要安装新版安装包 v${version}（本机 v${localName}，${pkgHint}）`
+                : `发现新版本 v${version}（本机 v${localName}）`)
+            : `已是最新版本（本机 v${localName} / code ${localCode}，线上 v${version} / code ${data.versionCode}）`);
         }
       }
 
@@ -8528,7 +8708,7 @@ function App() {
 
         // v2.55.6: 原生应用支持应用内下载安装（NativeApkInstaller），无需浏览器
         if (isNativeApp) {
-          setCloudStatus('发现新版本，点击"立即更新"在应用内下载安装');
+          setCloudStatus(`发现新版本 v${version}（本机 v${nativeName || APP_VERSION}），点击"立即更新"在应用内下载安装`);
         } else {
           if (!silent) {
             setCloudStatus('发现新版本，点击下方按钮前往下载');
@@ -9050,7 +9230,7 @@ function App() {
               })() : (
                 <h2 style={{ color: wordStatusColor(displayCurrent, progress, wrongWords) || undefined }}>{practiceMode === 'cn-to-en' ? quizAnswer(displayCurrent) : displayCurrent.term}</h2>
               )}
-                {displayCurrent.pos && <p className="posText" style={{ color: posColor(displayCurrent.pos), fontWeight: 600, fontSize: '1.1em', margin: '4px 0' }}>{displayCurrent.pos}</p>}
+                {quizPos(displayCurrent) && <p className="posText" style={{ color: posColor(quizPos(displayCurrent)), fontWeight: 600, fontSize: '1.1em', margin: '4px 0' }}>{quizPos(displayCurrent)}</p>}
                 {practiceMode !== 'cn-to-en' && practiceMode !== 'sentence' && displayCurrent.phonetic && <p className="phoneticText">{displayCurrent.phonetic}</p>}
                 <button className="sound" onClick={() => speak(displayCurrent.term, settings.speakRate)}><Icon name="speaker" />发音</button>
               </div>
@@ -9810,7 +9990,7 @@ function App() {
               <div className="listenTip">按「导出顺序」输出；「复制到剪贴板」按上面选的分隔方式输出「单词 + 释义」，适合 Excel / 墨墨 / Anki；「百词斩直导」固定英文逗号 + 纯单词，是百词斩能直接吃下的格式。下载的文件名会标明所用顺序。</div>
             </div>
           )}
-          <input className="searchInput" value={search} onChange={e => setSearch(e.target.value)} placeholder="搜索英文、中文、词性..." />
+          <input className="searchInput" value={search} onChange={e => setSearch(e.target.value)} placeholder="搜索英文、中文、词性、高考考点（如 doing、介词）..." />
           {/* 词性分类标签（横向滚动） */}
           <div className="posFilterRow">
             {posFilterList.map(f => (
@@ -9830,6 +10010,9 @@ function App() {
                     {examFreqReady && <ExamFreqTag term={item.term} compact />}
                   </div>
                   <p>{getShortMeaning(item.meaning)}</p>
+                  {searchDebounced.trim() && getPointSnippet(item.term, searchDebounced.trim(), 46) && (
+                    <p className="pointSnippet">考点 · {getPointSnippet(item.term, searchDebounced.trim(), 46)}</p>
+                  )}
                 </div>
                 <div className="listActions" onClick={e => e.stopPropagation()}>
                   <button className="smallBtn" onClick={() => speak(item.term, settings.speakRate)}><Icon name="speaker" /></button>
