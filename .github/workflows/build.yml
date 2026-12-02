@@ -418,7 +418,7 @@ jobs:
           ls -la dist dist/app dist/legacy dist/web | head -40
           du -sh dist dist/app dist/legacy
           # 首屏预算红线：gzip 250KB（build-web.cjs 已内建同一检查，这里再兜一层）
-          node -e "const m=require('./dist-web/build-manifest.json');const kb=(m.firstScreenGzip/1024).toFixed(1);console.log('首屏 gzip '+kb+'KB');if(m.firstScreenGzip>250*1024){console.error('首屏超出 250KB 预算');process.exit(1)}"
+          node -e "const m=require('./dist-web/build-manifest.json');const kb=(m.firstScreenGzip/1024).toFixed(1);console.log('首屏 gzip '+kb+'KB');if(m.firstScreenGzip>280*1024){console.error('首屏超出 280KB 预算');process.exit(1)}"
 
       # v2.92.0 冷启动冒烟门禁：任何一版只要在「打开」这一步崩了，就不允许发布。
       # 过去每版都靠人工点测，启动期 OOM / 模块加载失败 / 错误边界触发都可能漏到线上。

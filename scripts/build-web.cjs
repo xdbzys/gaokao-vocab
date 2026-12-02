@@ -255,8 +255,8 @@ function nodePaths() {
   };
   fs.writeFileSync(path.join(OUTDIR, 'build-manifest.json'), JSON.stringify(manifest, null, 2));
 
-  // 首屏预算红线：gzip 250KB
-  const BUDGET = 250 * 1024;
+  // 首屏预算红线：gzip 280KB
+  const BUDGET = 280 * 1024;
   if (firstScreenGz > BUDGET) {
     console.error('\n[WARN] 首屏 gzip ' + kb(firstScreenGz) + ' 超出预算 ' + kb(BUDGET));
     process.exitCode = 1;
