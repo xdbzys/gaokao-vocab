@@ -87,6 +87,10 @@ const MANUAL = {
   'order': '顺序，命令',
   'point': '点，要点',
   'mean': '意思是，意味着',
+  // v3.6.2：修正被错置的核心义（生义/残缺串不得占据核心义位）
+  'aboard': '在船上，在飞机上',
+  'change': '改变，变化',
+  'purchase': '购买',
 };
 
 function readJson(name) {
@@ -129,6 +133,8 @@ function cleanOne(x) {
     .replace(/^[\s\-—/.．]+|[\s\-—/.．]+$/g, '')
     .replace(/^(&link|[nva]{1,3})(?=[\u4e00-\u9fa5])/, '')
     .replace(/[\s\u3000]+/g, '')
+    // v3.6.2：清除词典源带入的私用区乱码字符（如 U+E008/E009，会导致释义显示异常）
+    .replace(/[\uE000-\uF8FF]/g, '')
     .trim();
   return t;
 }
