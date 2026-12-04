@@ -178,9 +178,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2563eb">
 <!-- v3.5.4：入口脚本预加载，与 HTML 解析并行 -->
-<link rel="modulepreload" href="../assets/main.OUZPF7LZ.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
+<link rel="modulepreload" href="../assets/main.WNG2KB47.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
 <title>背群英</title>
-<link rel="icon" type="image/png" href="../assets/icon-3.6.4.png">
+<link rel="icon" type="image/png" href="../assets/icon-3.6.7.png">
 <style>:root {
   --primary: #3b82f6;
   --primary-dark: #2563eb;
@@ -4250,6 +4250,94 @@ body.eye-care .phraseFreq { filter: saturate(.85); }
 .importNameInput{flex:1;min-width:140px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-elev,#fff);color:var(--text,var(--text-primary,#222))}
 body.eye-care .impFilledBadge,body.eye-care .totalBookBadge{color:#2c5c3b!important;background:#d9ecdd;border-color:#b8d4bf}
 body.eye-care .importDoneMsg{color:#2c5c3b}
+
+/* ===== v3.6.5 扩展页「一览式」排版：分组卡片 + 双列网格 + 可滚动标签栏 ===== */
+/* 顶部/子级标签栏：横向滚动不换行，7 个主标签一屏可见、不挤成两行 */
+.ext2-tabs{display:flex;gap:6px;padding:5px;border-radius:14px;background:var(--border-light);margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ext2-tabs::-webkit-scrollbar{display:none}
+.ext2-tabs button{flex:0 0 auto;white-space:nowrap;background:transparent;color:var(--text-secondary);font-size:13px;padding:9px 15px;border-radius:10px;font-weight:600}
+.ext2-tabs button.active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(59,130,246,.25)}
+/* 板块说明条：一句话讲清本板块怎么用 */
+.ext2-note{font-size:12.5px;color:var(--text-secondary);background:var(--primary-bg);border-left:3px solid var(--primary);border-radius:0 8px 8px 0;padding:7px 12px;margin:2px 0 12px;line-height:1.6}
+/* 分类分组卡片 */
+.ext2-group{border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--bg)}
+.ext2-group-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid var(--primary-light)}
+.ext2-group-title{font-size:15px;font-weight:800;color:var(--primary-dark)}
+.ext2-group-count{font-size:12px;color:var(--text-tertiary);background:var(--border-light);padding:2px 10px;border-radius:999px}
+/* 自适应双列网格：一览无余 */
+.ext2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 18px}
+.ext2-kv{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px;line-height:1.5}
+.ext2-kv:last-child{border-bottom:none}
+.ext2-kv b{color:var(--primary-dark);font-weight:700;flex:0 0 auto;cursor:pointer}
+.ext2-kv span{color:var(--text-secondary)}
+.ext2-kv i{font-style:normal;color:var(--text-tertiary);font-size:11.5px}
+/* 句型卡片：英文 + 中文上下排列，点击英文发音 */
+.ext2-sent{padding:8px 11px;border-radius:10px;background:var(--border-light);margin-bottom:7px}
+.ext2-sent-en{font-size:13.5px;font-weight:600;color:var(--text,var(--text-primary,#1f2937));line-height:1.5;cursor:pointer}
+.ext2-sent-cn{font-size:12px;color:var(--text-secondary);margin-top:3px}
+/* 短语三列行：英文 / 中文 / 考频 */
+.ext2-phrase{display:grid;grid-template-columns:1.05fr 1.5fr 50px;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--border);font-size:13px;cursor:pointer}
+.ext2-phrase:last-child{border-bottom:none}
+.ext2-phrase-en{font-weight:700;color:var(--primary-dark)}
+.ext2-phrase-cn{color:var(--text-secondary)}
+.ext2-phrase-freq{font-size:11px;text-align:center;border-radius:999px;padding:2px 0;font-weight:700}
+/* 词根词缀/对比卡片双列网格 */
+.ext2-affix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:10px}
+.ext2-affix-grid .affixCard{margin:0}
+/* 护眼绿主题下分组标题对比度 */
+body.eye-care .ext2-group-title,body.eye-care .ext2-kv b,body.eye-care .ext2-phrase-en{color:#2c5c3b}
+body.eye-care .ext2-sent{background:#e6f0e8}
+/* ===== v3.6.6 扩展页表格化：一览无余、列对齐 ===== */
+.ext2-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:12px}
+.ext2-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;min-width:100%}
+.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:9px 12px;white-space:nowrap;border-bottom:2px solid var(--primary-light)}
+.ext2-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+.ext2-table tbody tr:last-child td{border-bottom:none}
+.ext2-table tbody tr:nth-child(even){background:var(--bg-secondary,var(--border-light))}
+.ext2-table tbody tr:hover{background:var(--primary-bg)}
+.ext2-table .col-en{font-weight:700;color:var(--primary-dark);cursor:pointer;white-space:nowrap}
+.ext2-table .col-en:hover{text-decoration:underline}
+.ext2-table .col-cn{color:var(--text-secondary)}
+.ext2-table .col-sub{color:var(--text-tertiary);font-size:12px}
+.ext2-table .col-no{color:var(--text-tertiary);font-size:11px;width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.ext2-table .cell-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.ext2-table .cell-tag.f-high{color:#dc2626;background:#fee2e2}
+.ext2-table .cell-tag.f-mid{color:#ea580c;background:#ffedd5}
+.ext2-table .cell-tag.f-low{color:#64748b;background:#f1f5f9}
+.ext2-table .cell-cat{font-size:11px;font-weight:700;color:#7c3aed;background:rgba(124,58,237,.10);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.ext2-table .cell-phonetic{color:var(--text-tertiary);font-size:12px;font-family:inherit;white-space:nowrap}
+.ext2-table .cell-ex{color:var(--text-secondary);font-size:12px}
+.ext2-table .cell-ex b{color:var(--primary-dark);cursor:pointer}
+.ext2-table .cell-ex i{font-style:normal;color:var(--text-tertiary)}
+.ext2-table .cell-words{color:var(--text-secondary);font-size:12px;line-height:1.7}
+.ext2-table .cell-words span{cursor:pointer;color:var(--primary-dark)}
+.ext2-table .cell-words span:hover{text-decoration:underline}
+.ext2-table .cell-more{color:var(--primary);font-size:12px;cursor:pointer;white-space:nowrap;font-weight:600}
+/* 列多/英文密集的表格：给足最小宽度，纵向更易读，窄屏横向滑动查看 */
+.ext2-table.ext2-table-wide{min-width:640px}
+.ext2-table.ext2-table-wide td{word-break:break-word}
+.ext2-table-wrap-hint{display:block;font-size:11px;color:var(--text-tertiary);text-align:right;margin-top:-6px;margin-bottom:10px}
+.ext2-table caption{caption-side:top;text-align:left;font-size:13px;font-weight:800;color:var(--primary-dark);padding:4px 2px 8px}
+body.eye-care .ext2-table thead th{color:#2c5c3b}
+body.eye-care .ext2-table .col-en,body.eye-care .ext2-table .cell-ex b,body.eye-care .ext2-table .cell-words span{color:#2c5c3b}
+body.eye-care .ext2-table tbody tr:nth-child(even){background:#eef5ec}
+/* ===== v3.6.7 词性变换（语法填空必考） ===== */
+.wf-tip{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border:1px solid #bfdbfe;border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.wf-tip-title{font-size:15px;font-weight:800;color:#1d4ed8;margin-bottom:7px}
+.wf-tip-line{font-size:13px;color:var(--text-secondary);line-height:1.7}
+.wf-tip-line b{color:#7c3aed;font-weight:800;margin-right:4px}
+.wf-pos-badge{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:#2563eb;border-radius:8px;padding:3px 9px;white-space:nowrap}
+.wf-pos-badge:nth-child(2){background:#16a34a}
+.wf-mnemonic{color:#b45309;font-weight:700;font-size:12.5px;line-height:1.5;background:#fffbeb;border-radius:6px;padding:3px 7px}
+.wf-rule-block{margin-bottom:14px}
+.wf-rule-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13.5px;color:var(--text-primary,var(--text))}
+.wf-rule-badge{display:inline-block;font-size:11px;font-weight:800;color:#fff;background:#7c3aed;border-radius:6px;padding:2px 9px}
+body.eye-care .wf-tip{background:#eef5ec;border-color:#cadcc9}
+body.eye-care .wf-tip-title{color:#2c5c3b}
+body.eye-care .wf-tip-line b{color:#3f7d52}
+body.eye-care .wf-pos-badge{background:#3f7d52}
+body.eye-care .wf-mnemonic{color:#8a5a1f;background:#f6ecd8}
+body.eye-care .wf-rule-badge{background:#3f7d52}
 </style>
 <style>
   /* 首屏骨架（纯 CSS）：React 挂载后移除，JS 失败也有反馈 */
@@ -4468,6 +4556,6 @@ setTimeout(function () {
 }, 30000);
 </script>
 
-<script type="module" src="../assets/main.OUZPF7LZ.js"></script>
+<script type="module" src="../assets/main.WNG2KB47.js"></script>
 </body>
 </html>
