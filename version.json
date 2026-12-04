@@ -1,11 +1,11 @@
 {
   "version": "3.6.7",
-  "versionCode": 350,
+  "versionCode": 366,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
-  "changelog": "【v3.6.7】扩展页全面升级 · 词性变换必考专项\n· 新增 · 语法填空「词性变换」三步法：定词性→定方向→加词缀，含 4 步定位表 + 6 大转换规则 + 16 组高频易错词\n· 新增 · 「读后续写」板块（一英儿、刘晓艳等老师情感描写 + 主题升华 26 句）\n· 改版 · 扩展页全面表格化：作文/词根/短语/数字日期/变形扩展一目了然，护眼主题适配\n· 补充 · 高分句型 31 句、逻辑衔接词 23 条、高考高频词根，点击英文即可发音"
+  "apkSize": 4745742,
+  "apkSha256": "e7df196524bbad853370dc53a783417e8f057a95b4da7d73f41885c9981a645d",
+  "changelog": "【v3.6.7】扩展页全面升级 · 词性变换必考专项\n· 新增 · 语法填空「词性变换」三步法：定词性→定方向→加词缀，含 4 步定位表 + 6 大转换规则 + 16 组高频易错词\n· 新增 · 「读后续写」板块（一英儿、刘晓艳等老师情感描写 + 主题升华 26 句）\n· 改版 · 扩展页全面表格化：作文/词根/短语/"
 }
