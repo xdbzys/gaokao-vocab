@@ -1,11 +1,11 @@
 {
-  "version": "3.6.4",
-  "versionCode": 365,
+  "version": "3.6.7",
+  "versionCode": 350,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4733807,
-  "apkSha256": "82187cd6063fc78d3fbb1b64b541b92d2c308ac15380b0af5a432edb21465af6",
-  "changelog": "【v3.6.4】修复背诵题干词性错配\n· 修复 · 背诵题干词性跟随答案义项：高频核心义、熟词生义分别按同源词性表取词性，消除「题干标 n.、答案却是 v.」的错配（如 book 生义「预订」现题干标 v.、address 生义「解决」标 v.）"
+  "apkSize": 4708994,
+  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
+  "changelog": "【v3.6.7】扩展页全面升级 · 词性变换必考专项\n· 新增 · 语法填空「词性变换」三步法：定词性→定方向→加词缀，含 4 步定位表 + 6 大转换规则 + 16 组高频易错词\n· 新增 · 「读后续写」板块（一英儿、刘晓艳等老师情感描写 + 主题升华 26 句）\n· 改版 · 扩展页全面表格化：作文/词根/短语/数字日期/变形扩展一目了然，护眼主题适配\n· 补充 · 高分句型 31 句、逻辑衔接词 23 条、高考高频词根，点击英文即可发音"
 }

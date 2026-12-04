@@ -481,3 +481,124 @@ export const nounPluralRules = [
     ]
   },
 ];
+
+/* ============================
+   语法填空 · 词性变换（高考必考 3-5 题）
+   资料来源：高考英语语法填空词性转换常考总结、一英儿/刘晓艳语法填空技巧等
+   ============================ */
+
+// 1）判断空格词性：4 步定位法（先定词性，再变形）
+export const posJudgeRules = [
+  {
+    pos: '名词', badge: 'n.',
+    signal: '冠词(a/an/the)、形容词、物主代词(my/their)、介词(of/in/with)、数词之后；或作主语/宾语',
+    mnemonic: '冠形代介数 + 动词后 → 名词',
+    samples: [
+      { en: 'It is a great ___ (succeed).', ans: 'success', why: '冠词 a + 形容词 great 后接名词' },
+      { en: 'The ___ (develop) of science is rapid.', ans: 'development', why: '定冠词 The 后、of 前填名词' },
+    ],
+  },
+  {
+    pos: '形容词', badge: 'adj.',
+    signal: '修饰名词(放名词前)；系动词(be/look/feel/become/seem)后作表语；不定代词(something/anything)后',
+    mnemonic: '形修名、系后形、不定代词放后面',
+    samples: [
+      { en: 'He is a ___ (care) student.', ans: 'careful', why: '修饰名词 student 用形容词' },
+      { en: 'The soup tastes ___ (well).', ans: 'good', why: '系动词 taste 后接形容词作表语' },
+    ],
+  },
+  {
+    pos: '副词', badge: 'adv.',
+    signal: '修饰动词、形容词、其他副词或整个句子；常位于实义动词前后、形容词前，或句首/句中用逗号隔开',
+    mnemonic: '副修动形副和全句，句首逗号常是它',
+    samples: [
+      { en: 'He runs very ___ (quick).', ans: 'quickly', why: '修饰动词 runs 用副词' },
+      { en: '___ (luck), he passed the exam.', ans: 'Luckily', why: '句首 + 逗号，修饰整句用副词' },
+    ],
+  },
+  {
+    pos: '动词', badge: 'v.',
+    signal: '缺谓语时填谓语动词(注意时态语态)；情态动词/助动词后填动词原形；已有谓语时填非谓语(to do/doing/done)',
+    mnemonic: '缺谓填谓、情助后原形、有谓填非谓',
+    samples: [
+      { en: 'We must ___ (strength) our body.', ans: 'strengthen', why: '情态动词 must 后接动词原形' },
+      { en: '___ (finish) his work, he left.', ans: 'Having finished', why: '已有谓语 left，用非谓语' },
+    ],
+  },
+];
+
+// 2）词性转换规则表：按「转换方向 + 词缀」组织，覆盖高考高频派生
+export const wordFormationRules = [
+  {
+    from: '动词 → 名词', badge: 'v. → n.',
+    groups: [
+      { suffix: '-tion / -sion / -ation', note: '最常见名词后缀', pairs: [['develop', 'development', '发展'], ['educate', 'education', '教育'], ['decide', 'decision', '决定'], ['invite', 'invitation', '邀请'], ['protect', 'protection', '保护'], ['introduce', 'introduction', '介绍']] },
+      { suffix: '-ment', note: '表结果/状态', pairs: [['agree', 'agreement', '协议'], ['improve', 'improvement', '改进'], ['achieve', 'achievement', '成就'], ['develop', 'development', '发展']] },
+      { suffix: '-ance / -ence', note: '表性质/状态', pairs: [['appear', 'appearance', '出现'], ['perform', 'performance', '表演'], ['differ', 'difference', '不同'], ['prefer', 'preference', '偏好']] },
+      { suffix: '-al / -age', note: '少数特殊派生', pairs: [['arrive', 'arrival', '到达'], ['survive', 'survival', '幸存'], ['marry', 'marriage', '婚姻']] },
+    ],
+  },
+  {
+    from: '名词 → 形容词', badge: 'n. → adj.',
+    groups: [
+      { suffix: '-ful / -less', note: '充满 / 无', pairs: [['care', 'careful / careless', '仔细的 / 粗心的'], ['hope', 'hopeful / hopeless', '有希望的 / 无望的'], ['use', 'useful / useless', '有用的 / 无用的']] },
+      { suffix: '-ous / -ious', note: '具有…性质', pairs: [['danger', 'dangerous', '危险的'], ['fame', 'famous', '著名的'], ['vary', 'various', '各种各样的'], ['advantage', 'advantageous', '有利的']] },
+      { suffix: '-able / -ible', note: '可…的', pairs: [['comfort', 'comfortable', '舒适的'], ['accept', 'acceptable', '可接受的'], ['access', 'accessible', '可进入的']] },
+      { suffix: '-al / -ic / -ical', note: '…的', pairs: [['nature', 'natural', '自然的'], ['nation', 'national', '国家的'], ['science', 'scientific', '科学的'], ['history', 'historical', '历史的']] },
+      { suffix: '-y / -ish', note: '多…的 / 有点…的', pairs: [['wind', 'windy', '有风的'], ['health', 'healthy', '健康的'], ['child', 'childish', '幼稚的'], ['friend', 'friendly', '友好的']] },
+    ],
+  },
+  {
+    from: '形容词 → 名词', badge: 'adj. → n.',
+    groups: [
+      { suffix: '-ness', note: '表性质/状态', pairs: [['happy', 'happiness', '幸福'], ['kind', 'kindness', '善良'], ['sad', 'sadness', '悲伤'], ['weak', 'weakness', '虚弱']] },
+      { suffix: '-ity / -ty', note: '表抽象性质', pairs: [['able', 'ability', '能力'], ['real', 'reality', '现实'], ['able', 'ability', '能力'], ['safe', 'safety', '安全'], ['frequent', 'frequency', '频率']] },
+      { suffix: '-th', note: '表性质(注意拼写)', pairs: [['strong', 'strength', '力量'], ['long', 'length', '长度'], ['wide', 'width', '宽度'], ['deep', 'depth', '深度']] },
+      { suffix: '-cy', note: '…性', pairs: [['accurate', 'accuracy', '准确性'], ['gentle', 'gentleness', '温柔'], ['urgent', 'urgency', '紧急']] },
+    ],
+  },
+  {
+    from: '形容词 → 副词', badge: 'adj. → adv.',
+    groups: [
+      { suffix: '-ly (一般直接加)', note: '最常见', pairs: [['quick', 'quickly', '快速地'], ['careful', 'carefully', '仔细地'], ['clear', 'clearly', '清楚地']] },
+      { suffix: '辅音 + y → ily', note: '变 y 为 i', pairs: [['easy', 'easily', '容易地'], ['happy', 'happily', '高兴地'], ['heavy', 'heavily', '沉重地']] },
+      { suffix: '-le → -ly', note: '去 e 加 y', pairs: [['simple', 'simply', '简单地'], ['gentle', 'gently', '温柔地'], ['possible', 'possibly', '可能地']] },
+      { suffix: '-ic → -ally', note: '特殊', pairs: [['basic', 'basically', '基本上'], ['scientific', 'scientifically', '科学地'], ['specific', 'specifically', '具体地']] },
+    ],
+  },
+  {
+    from: '名词/形容词 → 动词', badge: '→ v.',
+    groups: [
+      { suffix: '-en (使…)', note: '前缀或后缀', pairs: [['strength', 'strengthen', '加强'], ['wide', 'widen', '加宽'], ['large', 'enlarge', '扩大'], ['able', 'enable', '使能够'], ['danger', 'endanger', '危及']] },
+      { suffix: '-ize / -ise', note: '使…化', pairs: [['modern', 'modernize', '现代化'], ['real', 'realize', '实现'], ['memory', 'memorize', '记忆']] },
+      { suffix: '-ify', note: '使…化', pairs: [['simple', 'simplify', '简化'], ['class', 'classify', '分类'], ['beauty', 'beautify', '美化']] },
+    ],
+  },
+  {
+    from: '加否定前缀', badge: '反义',
+    groups: [
+      { suffix: 'un- / in- / im- / il- / ir-', note: '不、非', pairs: [['happy', 'unhappy', '不高兴的'], ['able', 'unable', '不能的'], ['correct', 'incorrect', '不正确的'], ['possible', 'impossible', '不可能的'], ['legal', 'illegal', '非法的'], ['regular', 'irregular', '不规则的']] },
+      { suffix: 'dis- / non-', note: '否定、去除', pairs: [['agree', 'disagree', '不同意'], ['appear', 'disappear', '消失'], ['like', 'dislike', '不喜欢'], ['fiction', 'nonfiction', '非小说']] },
+    ],
+  },
+];
+
+// 3）高频易错词性转换（真题语境，考前必背）
+export const trickyWordForms = [
+  { base: 'frequent', right: 'frequency', pos: 'adj→n', note: '以 -t 结尾形容词变抽象名词加 -cy；表"频次"不可数', real: 'The exact dates and frequency of the festival vary from region to region.' },
+  { base: 'vary', right: 'variety / various', pos: 'v→n/adj', note: 'vary→variety(多样性) / various(各种各样的)，真题高频', real: 'The reasons for this vary from person to person.' },
+  { base: 'strong', right: 'strength / strengthen', pos: 'adj→n/v', note: '形容词 strong→名词 strength(力量)→动词 strengthen(加强)', real: 'We should strengthen the cooperation between the two sides.' },
+  { base: 'able', right: 'ability / unable / disable', pos: 'adj→n/反义/v', note: 'ability(能力)、unable(不能的)、disable(使残疾) 一线牵', real: 'His ability to solve problems impressed the interviewer.' },
+  { base: 'succeed', right: 'success / successful / successfully', pos: 'v→n/adj/adv', note: '动词、名词、形容词、副词四态同记', real: 'Hard work leads to success sooner or later.' },
+  { base: 'danger', right: 'dangerous / endanger', pos: 'n→adj/v', note: '名词→形容词 -ous；加前缀 en- 变动词', real: 'It is dangerous to drive after drinking.' },
+  { base: 'care', right: 'careful / careless / carefully', pos: 'n→adj/adv', note: '-ful 与 -less 反义成对，副词再加 -ly', real: 'Be careful when you cross the busy street.' },
+  { base: 'confident', right: 'confidence / confidently', pos: 'adj→n/adv', note: '形容词 confidence(信心) 与 confident 拼写易混', real: 'She spoke confidently in front of the whole class.' },
+  { base: 'patience', right: 'patient / patiently', pos: 'n→adj/adv', note: '名词 patience(耐心) / 形容词 patient(有耐心的)', real: 'The nurse treated every patient patiently.' },
+  { base: 'science', right: 'scientific / scientist', pos: 'n→adj/n', note: 'scientific(科学的) 与 scientist(科学家) 区分', real: 'We should use scientific methods to solve the problem.' },
+  { base: 'energy', right: 'energetic / energetically', pos: 'n→adj/adv', note: '名词→形容词 -etic，再加 -ly', real: 'The children are always energetic in the morning.' },
+  { base: 'economy', right: 'economic / economical', pos: 'n→adj', note: 'economic(经济的) / economical(节约的) 含义不同', real: 'The country has achieved rapid economic growth.' },
+  { base: 'nature', right: 'natural / naturally', pos: 'n→adj/adv', note: 'natural(自然的) / naturally(自然地)', real: 'It is natural for children to be curious about the world.' },
+  { base: 'important', right: 'importance / importantly', pos: 'adj→n/adv', note: 'of great importance = very important（高频写作替换）', real: 'Education is of great importance to a country’s future.' },
+  { base: 'real', right: 'reality / realize / really', pos: 'adj→n/v/adv', note: 'reality(现实)、realize(意识到)、really(真正地)', real: 'He finally realized the reality of the situation.' },
+  { base: 'health', right: 'healthy / unhealthy', pos: 'n→adj', note: 'health(健康)→healthy(健康的)，加 -y', real: 'Keeping a balanced diet is essential for good health.' },
+];

@@ -2,7 +2,7 @@ import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client';
 import { Capacitor, Filesystem, Directory, Encoding } from './vendor/native-bridge';
 import './styles.css';
-import { adjToAdverbRules, comparativeRules, pastTenseRules, irregularVerbs, presentParticipleRules, nounPluralRules } from './vendor/wordTransformations';
+import { adjToAdverbRules, comparativeRules, pastTenseRules, irregularVerbs, presentParticipleRules, nounPluralRules, posJudgeRules, wordFormationRules, trickyWordForms } from './vendor/wordTransformations';
 import { CORE_MEANINGS } from './coreMeanings';
 import { CORE_POS_TABLE, FAM_POS_TABLE } from './data/answer-pos';
 
@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.6.4';
+const APP_VERSION = '3.6.7';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -5924,7 +5924,7 @@ function App() {
   // v3.6.0：作文素材子tab 与高考短语子tab（按介词 / 按动词分组）
   const [essaySubTab, setEssaySubTab] = useState('festivals');
   const [phraseGroupBy, setPhraseGroupBy] = useState('preposition');
-  const [transformTab, setTransformTab] = useState('adjToAdverb');
+  const [transformTab, setTransformTab] = useState('wordFormation');
   const [scenePage, setScenePage] = useState(0);
   // v3.5.0：情景记忆「显示/隐藏中文」开关（默认显示，本机记忆）
   const [sceneShowCn, setSceneShowCn] = useState(function () {
@@ -10181,14 +10181,14 @@ function App() {
       {/* ====== 扩展页（词根词缀+对比+易错词） ====== */}
       {section === 'extend' && (
         <section className="panel">
-          <div className="segmented">
-            <button className={extendTab === 'phrase' ? 'active' : ''} onClick={() => setExtendTab('phrase')}>高考短语</button>
-            <button className={extendTab === 'essay' ? 'active' : ''} onClick={() => setExtendTab('essay')}>作文素材</button>
-            <button className={extendTab === 'affix' ? 'active' : ''} onClick={() => setExtendTab('affix')}>词根词缀</button>
-            <button className={extendTab === 'compare' ? 'active' : ''} onClick={() => setExtendTab('compare')}>对比记忆</button>
-            <button className={extendTab === 'scene' ? 'active' : ''} onClick={() => setExtendTab('scene')}>情景记忆</button>
-            <button className={extendTab === 'numberdate' ? 'active' : ''} onClick={() => setExtendTab('numberdate')}>数字日期</button>
-            <button className={extendTab === 'transform' ? 'active' : ''} onClick={() => setExtendTab('transform')}>变形扩展</button>
+          <div className="ext2-tabs" role="tablist" aria-label="扩展学习分类">
+            <button role="tab" aria-selected={extendTab === 'phrase'} className={extendTab === 'phrase' ? 'active' : ''} onClick={() => setExtendTab('phrase')}>高考短语</button>
+            <button role="tab" aria-selected={extendTab === 'essay'} className={extendTab === 'essay' ? 'active' : ''} onClick={() => setExtendTab('essay')}>作文素材</button>
+            <button role="tab" aria-selected={extendTab === 'affix'} className={extendTab === 'affix' ? 'active' : ''} onClick={() => setExtendTab('affix')}>词根词缀</button>
+            <button role="tab" aria-selected={extendTab === 'compare'} className={extendTab === 'compare' ? 'active' : ''} onClick={() => setExtendTab('compare')}>对比记忆</button>
+            <button role="tab" aria-selected={extendTab === 'scene'} className={extendTab === 'scene' ? 'active' : ''} onClick={() => setExtendTab('scene')}>情景记忆</button>
+            <button role="tab" aria-selected={extendTab === 'numberdate'} className={extendTab === 'numberdate' ? 'active' : ''} onClick={() => setExtendTab('numberdate')}>数字日期</button>
+            <button role="tab" aria-selected={extendTab === 'transform'} className={extendTab === 'transform' ? 'active' : ''} onClick={() => setExtendTab('transform')}>变形扩展</button>
           </div>
 
           {/* 高考短语 —— v3.6.0：同一介词 / 同一单词不同介词搭配聚集，逐条标注考频 */}
@@ -10197,25 +10197,28 @@ function App() {
             const totalPhrases = groups.reduce((s, g) => s + (g.items ? g.items.length : 0), 0);
             const freqColor = f => f === '高频' ? '#dc2626' : (f === '中频' ? '#ea580c' : '#64748b');
             return (
-              <div style={{ marginTop: 16 }}>
-                <div className="segmented" style={{ marginBottom: 8 }}>
+              <div style={{ marginTop: 12 }}>
+                <div className="ext2-tabs" style={{ marginBottom: 8 }}>
                   <button className={phraseGroupBy === 'preposition' ? 'active' : ''} onClick={() => setPhraseGroupBy('preposition')}>按介词归类</button>
                   <button className={phraseGroupBy === 'verb' ? 'active' : ''} onClick={() => setPhraseGroupBy('verb')}>按动词归类</button>
                 </div>
-                <p className="muted" style={{ margin: '4px 0 12px' }}>全部选自高考考点 · 共 {totalPhrases} 条 · 同类搭配已归类，点按听发音。</p>
+                <div className="ext2-note">共 {totalPhrases} 条高考高频搭配，按{phraseGroupBy === 'verb' ? '动词' : '介词'}归类 · 红=高频 橙=中频 灰=低频 · 点英文发音</div>
                 {groups.map((g, gi) => (
-                  <div key={g.name} className="card phraseGroupCard">
-                    <div className="phraseGroupHead">
-                      <span className="phraseGroupTitle">{g.label || g.name}</span>
-                      <span className="phraseGroupCount">{g.items.length} 条</span>
-                    </div>
-                    {g.items.map((it, i) => (
-                      <div key={i} className="phraseRow" onClick={() => speak(it[0], settings.speakRate)}>
-                        <span className="phraseEn">{it[0]}</span>
-                        <span className="phraseCn">{it[1]}</span>
-                        <span className="phraseFreq" style={{ color: freqColor(it[2]) }}>{it[2]}</span>
-                      </div>
-                    ))}
+                  <div key={g.name} className="ext2-table-wrap">
+                    <table className="ext2-table">
+                      <caption>{g.label || g.name} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: 12 }}>· {g.items.length} 条</span></caption>
+                      <thead><tr><th className="col-no">#</th><th>短语（点击发音）</th><th>中文释义</th><th>考频</th></tr></thead>
+                      <tbody>
+                        {g.items.map((it, i) => (
+                          <tr key={i}>
+                            <td className="col-no">{i + 1}</td>
+                            <td className="col-en" onClick={() => speak(it[0], settings.speakRate)}>{it[0]}</td>
+                            <td className="col-cn">{it[1]}</td>
+                            <td><span className={'cell-tag ' + (it[2] === '高频' ? 'f-high' : (it[2] === '中频' ? 'f-mid' : 'f-low'))}>{it[2]}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ))}
               </div>
@@ -10224,83 +10227,136 @@ function App() {
 
           {/* 作文素材 —— v3.6.0：节日英文名 + 新历/农历日期 + 衔接词 + 高分句型，为写作服务 */}
           {extendTab === 'essay' && (
-            <div style={{ marginTop: 16 }}>
-              <div className="segmented" style={{ marginBottom: 12 }}>
+            <div style={{ marginTop: 12 }}>
+              <div className="ext2-tabs" style={{ marginBottom: 10 }}>
                 {[
                   { key: 'festivals', label: '节日英文名' },
                   { key: 'dates', label: '日期表达' },
-                  { key: 'connectors', label: '衔接词' },
+                  { key: 'connectors', label: '逻辑衔接词' },
                   { key: 'sentences', label: '高分句型' },
+                  { key: 'continuation', label: '读后续写' },
                 ].map(t => (
                   <button key={t.key} className={essaySubTab === t.key ? 'active' : ''} onClick={() => setEssaySubTab(t.key)}>{t.label}</button>
                 ))}
               </div>
-              <p className="muted" style={{ margin: '4px 0 12px' }}>高考写作常用素材，点击英文可听发音。</p>
-              <div className="list">
-                {(() => {
-                  const cfg = essaySubTab === 'festivals' ? { list: essayData.festivals, color: '#2563eb', date: true }
-                    : essaySubTab === 'dates' ? { list: essayData.dateExpressions, color: '#16a34a' }
-                    : essaySubTab === 'connectors' ? { list: essayData.connectors, color: '#7c3aed' } : null;
-                  if (!cfg) return null;
-                  return (cfg.list || []).map((m, i) => (
-                    <div key={i} className="listItem">
-                      <div className="listItemMain">
-                        <div className="listItemTitle" onClick={() => speak(m.word, settings.speakRate)} style={{ cursor: 'pointer' }}><h3>{m.word}</h3></div>
-                        <p style={{ fontWeight: 600, color: cfg.color }}>{m.cn}</p>
-                        {cfg.date && <p className="essayDateLine">{m.date}</p>}
-                        <div className="examplePair" style={{ padding: '4px 8px', marginTop: 4 }}>
-                          <p style={{ margin: 0, fontSize: '0.85em', cursor: 'pointer' }} onClick={() => speak(m.usage, settings.speakRate)}>• {m.usage}</p>
-                          <p style={{ margin: '0 0 0 10px', fontSize: '0.78em', color: 'var(--text-tertiary)' }}>{m.usageCn}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ));
-                })()}
-                {essaySubTab === 'sentences' && (essayData.sentences || []).map((m, i) => (
-                  <div key={i} className="listItem">
-                    <div className="listItemMain">
-                      <p className="essaySentenceEn" style={{ margin: 0, cursor: 'pointer' }} onClick={() => speak(m.en, settings.speakRate)}>• {m.en}</p>
-                      <p style={{ margin: '2px 0 0 10px', fontSize: '0.82em', color: 'var(--text-secondary)' }}>{m.cn}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <div className="ext2-note">一英儿、刘晓艳等老师高频写作素材，全部表格对照 · 点英文即可发音跟读。</div>
+              {/* 节日 / 日期：表格 */}
+              {(essaySubTab === 'festivals' || essaySubTab === 'dates') && (
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>英文</th><th>中文</th>{essaySubTab === 'festivals' && <th>日期</th>}<th>例句 / 用法</th></tr></thead>
+                    <tbody>
+                      {(() => {
+                        const list = essaySubTab === 'festivals' ? essayData.festivals : essayData.dateExpressions;
+                        return (list || []).map((m, i) => (
+                          <tr key={i}>
+                            <td className="col-no">{i + 1}</td>
+                            <td className="col-en" onClick={() => speak(m.word, settings.speakRate)}>{m.word}</td>
+                            <td className="col-cn">{m.cn}</td>
+                            {essaySubTab === 'festivals' && <td className="col-sub">{m.date}</td>}
+                            <td className="cell-ex"><b onClick={() => speak(m.usage, settings.speakRate)}>{m.usage}</b><br/><i>{m.usageCn}</i></td>
+                          </tr>
+                        ));
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {/* 逻辑衔接词：表格（功能 / 衔接词 / 中文 / 例句） */}
+              {essaySubTab === 'connectors' && (
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>功能</th><th>衔接词</th><th>中文</th><th>例句</th></tr></thead>
+                    <tbody>
+                      {(essayData.connectors || []).map((c, i) => (
+                        <tr key={i}>
+                          <td className="col-no">{i + 1}</td>
+                          <td><span className="cell-cat">{c.category}</span></td>
+                          <td className="col-en" onClick={() => speak(c.word, settings.speakRate)}>{c.word}</td>
+                          <td className="col-cn">{c.cn}</td>
+                          <td className="cell-ex"><b onClick={() => speak(c.usage, settings.speakRate)}>{c.usage}</b><br/><i>{c.usageCn}</i></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {/* 高分句型：表格（分类 / 英文句型 / 中文），英文点击发音 */}
+              {essaySubTab === 'sentences' && (
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>功能分类</th><th>英文句型（点击发音）</th><th>中文含义</th></tr></thead>
+                    <tbody>
+                      {(essayData.sentences || []).map((s, i) => (
+                        <tr key={i}>
+                          <td className="col-no">{i + 1}</td>
+                          <td><span className="cell-cat">{s.category}</span></td>
+                          <td className="col-en" style={{ whiteSpace: 'normal' }} onClick={() => speak(s.en, settings.speakRate)}>{s.en}</td>
+                          <td className="col-cn">{s.cn}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {/* 读后续写：一英儿/刘晓艳 情感描写 + 主题升华，表格 */}
+              {essaySubTab === 'continuation' && (
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>情感 / 主题</th><th>英文表达（点击发音）</th><th>中文含义</th></tr></thead>
+                    <tbody>
+                      {(essayData.continuation || []).map((s, i) => (
+                        <tr key={i}>
+                          <td className="col-no">{i + 1}</td>
+                          <td><span className="cell-cat">{s.category}</span></td>
+                          <td className="col-en" style={{ whiteSpace: 'normal' }} onClick={() => speak(s.en, settings.speakRate)}>{s.en}</td>
+                          <td className="col-cn">{s.cn}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
           {/* 词根词缀 */}
           {extendTab === 'affix' && (
             <>
-              <div className="segmented">
+              <div className="ext2-tabs">
                 <button className={affixTab === 'prefix' ? 'active' : ''} onClick={() => setAffixTab('prefix')}>前缀</button>
                 <button className={affixTab === 'suffix' ? 'active' : ''} onClick={() => setAffixTab('suffix')}>后缀</button>
                 <button className={affixTab === 'root' ? 'active' : ''} onClick={() => setAffixTab('root')}>词根</button>
               </div>
-              <div className="affixList">
-                {(affixTab === 'prefix' ? affixData.prefixes : affixTab === 'suffix' ? affixData.suffixes : affixData.roots).map(([name, meaning, property, examPoint, examples], i) => (
-                  <div key={i} className="affixCard">
-                    <div className="affixHeader">
-                      <span className="affixName" style={{ color: affixTab === 'root' ? '#7c3aed' : '#2563eb' }}>{name}</span>
-                      <span className="affixProperty">{property}</span>
-                    </div>
-                    <div className="affixMeaning">中文意义：{meaning}</div>
-                    {examPoint && <div className="affixExamPoint"><Icon name="note" />{examPoint}</div>}
-                    <button className="affixToggleBtn" onClick={() => setShowAffixWords(prev => ({ ...prev, [name]: !prev[name] }))}>
-                      {showAffixWords[name] ? <>隐藏词库单词<Icon name="chevronDown" className="caretUp" /></> : <>显示词库单词<Icon name="chevronDown" /></>}
-                    </button>
-                    {showAffixWords[name] && (
-                      <div className="affixExamples">
-                        {(affixMatchWords[name] || []).length > 0 ? (
-                          (affixMatchWords[name] || []).map(w => (
-                            <span key={w.id} className="affixExample" onClick={() => speakOrNavigate(w.term)}>{w.term}{getShortMeaning(w.meaning) && <span className="sceneWordMeaning">（{getShortMeaning(w.meaning)}）</span>}</span>
-                          ))
-                        ) : (
-                          <span className="affixNoMatch">词库中暂无含该词根词缀的单词</span>
+              <div className="ext2-note">{affixTab === 'prefix' ? '前缀改变词义方向（否定/时间/程度/位置）' : affixTab === 'suffix' ? '后缀主要改变词性，附常考词性转换' : '词根是单词的核心，掌握一个词根可猜一串词'} · 点「显示词库单词」看例词。</div>
+              <div className="ext2-table-wrap">
+                <table className="ext2-table ext2-table-wide">
+                  <thead><tr><th className="col-no">#</th><th>{affixTab === 'root' ? '词根' : affixTab === 'suffix' ? '后缀' : '前缀'}</th><th>中文意义</th><th>高考考点</th><th>词库例词</th></tr></thead>
+                  <tbody>
+                    {(affixTab === 'prefix' ? affixData.prefixes : affixTab === 'suffix' ? affixData.suffixes : affixData.roots).map(([name, meaning, property, examPoint, examples], i) => (
+                      <React.Fragment key={i}>
+                        <tr>
+                          <td className="col-no">{i + 1}</td>
+                          <td className="col-en" style={{ color: affixTab === 'root' ? '#7c3aed' : '#2563eb' }}>{name}</td>
+                          <td className="col-cn">{meaning}<div style={{ marginTop: 3 }}><span className="cell-cat">{property}</span></div></td>
+                          <td className="cell-ex">{examPoint || '—'}</td>
+                          <td><span className="cell-more" onClick={() => setShowAffixWords(prev => ({ ...prev, [name]: !prev[name] }))}>{showAffixWords[name] ? '收起' : '查看词库单词'}</span></td>
+                        </tr>
+                        {showAffixWords[name] && (
+                          <tr><td colSpan="5" style={{ background: 'var(--primary-bg)' }}>
+                            <div className="cell-words">
+                              {(affixMatchWords[name] || []).length > 0 ? (
+                                (affixMatchWords[name] || []).map(w => (
+                                  <span key={w.id} onClick={() => speakOrNavigate(w.term)} style={{ marginRight: 12 }}>{w.term}{getShortMeaning(w.meaning) ? '（' + getShortMeaning(w.meaning) + '）' : ''}</span>
+                                ))
+                              ) : <span className="col-sub">词库中暂无含该词根词缀的单词</span>}
+                            </div>
+                          </td></tr>
                         )}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </>
           )}
@@ -10308,7 +10364,7 @@ function App() {
           {/* 对比记忆 */}
           {extendTab === 'compare' && (
             <>
-              <div className="segmented">
+              <div className="ext2-tabs">
                 <button className={compareTab === 'synonym' ? 'active' : ''} onClick={() => { setCompareTab('synonym'); setCompareIndex(0); }}>同义词</button>
                 <button className={compareTab === 'antonym' ? 'active' : ''} onClick={() => { setCompareTab('antonym'); setCompareIndex(0); }}>反义词</button>
               </div>
@@ -10461,155 +10517,61 @@ function App() {
                 ))}
               </div>
               {/* 月份 */}
-              {numberDateSubTab === 'months' && (
+              {(numberDateSubTab === 'months' || numberDateSubTab === 'weekdays' || numberDateSubTab === 'seasons' || numberDateSubTab === 'dateWords') && (
                 <div>
-                  <p className="muted">点击单词可听发音或查看详情。缩写在日记、书信中常用。</p>
-                  <div className="list">
-                    {numberDateData.months.map((m, i) => (
-                      <div key={i} className="listItem" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(m.word)}>
-                        <div className="listItemMain">
-                          <div className="listItemTitle">
-                            <h3>{m.word}</h3>
-                            <span className="phoneticSmall">{m.phonetic}</span>
-                            <span className="posTag" style={{ color: '#2563eb', background: '#2563eb18' }}>{m.abbr}</span>
-                          </div>
-                          <p style={{ fontWeight: 600, color: '#2563eb' }}>{m.cn}</p>
-                          <div className="points" style={{ marginTop: 4 }}>
-                            {m.examples.map((ex, j) => {
-                            const [en, zh] = ex.split('|||');
-                            return (
-                              <div key={j} className="examplePair" style={{ padding: '4px 8px', marginBottom: 4 }}>
-                                <p style={{ margin: 0, fontSize: '0.85em' }}>• {en}</p>
-                                {zh && <p style={{ margin: '0 0 0 10px', fontSize: '0.78em', color: 'var(--text-tertiary)' }}>{zh}</p>}
-                              </div>
-                            );
-                          })}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {/* 星期 */}
-              {numberDateSubTab === 'weekdays' && (
-                <div>
-                  <p className="muted">星期一到星期日的英文表达，点击可听发音或查看详情。</p>
-                  <div className="list">
-                    {numberDateData.weekdays.map((m, i) => (
-                      <div key={i} className="listItem" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(m.word)}>
-                        <div className="listItemMain">
-                          <div className="listItemTitle">
-                            <h3>{m.word}</h3>
-                            <span className="phoneticSmall">{m.phonetic}</span>
-                            <span className="posTag" style={{ color: '#7c3aed', background: '#7c3aed18' }}>{m.abbr}</span>
-                          </div>
-                          <p style={{ fontWeight: 600, color: '#7c3aed' }}>{m.cn}</p>
-                          <div className="points" style={{ marginTop: 4 }}>
-                            {m.examples.map((ex, j) => {
-                            const [en, zh] = ex.split('|||');
-                            return (
-                              <div key={j} className="examplePair" style={{ padding: '4px 8px', marginBottom: 4 }}>
-                                <p style={{ margin: 0, fontSize: '0.85em' }}>• {en}</p>
-                                {zh && <p style={{ margin: '0 0 0 10px', fontSize: '0.78em', color: 'var(--text-tertiary)' }}>{zh}</p>}
-                              </div>
-                            );
-                          })}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {/* 季节 */}
-              {numberDateSubTab === 'seasons' && (
-                <div>
-                  <p className="muted">四季的英文表达。注意 autumn（英式）和 fall（美式）两种写法。点击可听发音或查看详情。</p>
-                  <div className="list">
-                    {numberDateData.seasons.map((m, i) => (
-                      <div key={i} className="listItem" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(m.word)}>
-                        <div className="listItemMain">
-                          <div className="listItemTitle">
-                            <h3>{m.word}</h3>
-                            <span className="phoneticSmall">{m.phonetic}</span>
-                          </div>
-                          <p style={{ fontWeight: 600, color: '#16a34a' }}>{m.cn}</p>
-                          <div className="points" style={{ marginTop: 4 }}>
-                            {m.examples.map((ex, j) => {
-                            const [en, zh] = ex.split('|||');
-                            return (
-                              <div key={j} className="examplePair" style={{ padding: '4px 8px', marginBottom: 4 }}>
-                                <p style={{ margin: 0, fontSize: '0.85em' }}>• {en}</p>
-                                {zh && <p style={{ margin: '0 0 0 10px', fontSize: '0.78em', color: 'var(--text-tertiary)' }}>{zh}</p>}
-                              </div>
-                            );
-                          })}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {/* 日期词汇 */}
-              {numberDateSubTab === 'dateWords' && (
-                <div>
-                  <p className="muted">与日期时间相关的高频词汇。点击可听发音或查看详情。</p>
-                  <div className="list">
-                    {numberDateData.dateWords.map((m, i) => (
-                      <div key={i} className="listItem" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(m.word)}>
-                        <div className="listItemMain">
-                          <div className="listItemTitle">
-                            <h3>{m.word}</h3>
-                            <span className="phoneticSmall">{m.phonetic}</span>
-                          </div>
-                          <p style={{ fontWeight: 600, color: '#ea580c' }}>{m.cn}</p>
-                          <div className="points" style={{ marginTop: 4 }}>
-                            {m.examples.map((ex, j) => {
-                            const [en, zh] = ex.split('|||');
-                            return (
-                              <div key={j} className="examplePair" style={{ padding: '4px 8px', marginBottom: 4 }}>
-                                <p style={{ margin: 0, fontSize: '0.85em' }}>• {en}</p>
-                                {zh && <p style={{ margin: '0 0 0 10px', fontSize: '0.78em', color: 'var(--text-tertiary)' }}>{zh}</p>}
-                              </div>
-                            );
-                          })}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                  <p className="muted">点击英文可听发音或查看详情 · 缩写在日记、书信中常用。</p>
+                  <div className="ext2-table-wrap">
+                    <table className="ext2-table">
+                      <thead><tr><th className="col-no">#</th><th>英文（点击发音）</th><th>音标</th><th>缩写</th><th>中文</th><th>例句</th></tr></thead>
+                      <tbody>
+                        {(numberDateSubTab === 'months' ? numberDateData.months
+                          : numberDateSubTab === 'weekdays' ? numberDateData.weekdays
+                          : numberDateSubTab === 'seasons' ? numberDateData.seasons
+                          : numberDateData.dateWords).map((m, i) => (
+                          <tr key={i}>
+                            <td className="col-no">{i + 1}</td>
+                            <td className="col-en" onClick={() => speakOrNavigate(m.word)}>{m.word}</td>
+                            <td className="cell-phonetic">{m.phonetic || '—'}</td>
+                            <td>{m.abbr ? <span className="cell-cat">{m.abbr}</span> : '—'}</td>
+                            <td className="col-cn">{m.cn}</td>
+                            <td className="cell-ex">
+                              {(m.examples || []).map((ex, j) => { const [en, zh] = ex.split('|||'); return <div key={j}><b onClick={() => speak(en, settings.speakRate)}>{en}</b>{zh && <i> · {zh}</i>}</div>; })}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
               {/* 数字（基数词+序数词） */}
               {numberDateSubTab === 'numbers' && (
                 <div>
-                  <p className="muted">基数词（one, two...）用于计数，序数词（first, second...）用于表示顺序和日期。点击可听发音或查看详情。</p>
-                  <div className="list">
-                    {numberDateData.numbers.map(item => (
-                      <div key={item.n} className="listItem" style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px' }}>
-                        <div style={{ minWidth: 60, fontSize: '1.2em', fontWeight: 700, color: '#2563eb' }}>{item.n}</div>
-                        <div style={{ flex: 1 }}>
-                          <span style={{ fontWeight: 600, color: '#16a34a', marginRight: 12, cursor: 'pointer' }} onClick={() => speakOrNavigate(item.cardinal)}>{item.cardinal}</span>
-                          <span style={{ fontWeight: 600, color: '#ea580c', cursor: 'pointer' }} onClick={() => speakOrNavigate(item.ordinal)}>{item.ordinal}</span>
-                        </div>
-                        <div style={{ fontSize: '0.75em', color: 'var(--text-tertiary)' }}>第{item.n}</div>
-                      </div>
-                    ))}
-                    {/* 整十/百/千/百万/十亿 */}
-                    <div style={{ marginTop: 12, padding: '8px 12px', background: 'var(--bg-tertiary)', borderRadius: 8 }}>
-                      <p style={{ fontWeight: 600, marginBottom: 8, color: 'var(--text-secondary)' }}>大数字</p>
-                      {numberDateData.extraNumbers.map(item => (
-                        <div key={item.n} className="listItem" style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--bg-secondary)', borderRadius: 6, marginBottom: 4 }}>
-                          <div style={{ minWidth: 80, fontSize: '1.1em', fontWeight: 700, color: '#2563eb' }}>{item.n.toLocaleString()}</div>
-                          <div>
-                            <span style={{ fontWeight: 600, color: '#16a34a', marginRight: 12, cursor: 'pointer' }} onClick={() => speakOrNavigate(item.cardinal)}>{item.cardinal}</span>
-                            <span style={{ fontWeight: 600, color: '#ea580c', cursor: 'pointer' }} onClick={() => speakOrNavigate(item.ordinal)}>{item.ordinal}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                  <p className="muted">基数词用于计数，序数词用于顺序和日期 · 点击单词听发音。</p>
+                  <div className="ext2-table-wrap">
+                    <table className="ext2-table">
+                      <thead><tr><th className="col-no">#</th><th>数字</th><th>基数词（点击发音）</th><th>序数词（点击发音）</th><th>中文</th></tr></thead>
+                      <tbody>
+                        {numberDateData.numbers.map((item, i) => (
+                          <tr key={item.n}>
+                            <td className="col-no">{i + 1}</td>
+                            <td className="col-en">{item.n}</td>
+                            <td className="col-en" style={{ color: '#16a34a' }} onClick={() => speakOrNavigate(item.cardinal)}>{item.cardinal}</td>
+                            <td className="col-en" style={{ color: '#ea580c' }} onClick={() => speakOrNavigate(item.ordinal)}>{item.ordinal}</td>
+                            <td className="col-cn">第{item.n}</td>
+                          </tr>
+                        ))}
+                        {numberDateData.extraNumbers.map((item, i) => (
+                          <tr key={'x' + item.n}>
+                            <td className="col-no">—</td>
+                            <td className="col-en">{item.n.toLocaleString()}</td>
+                            <td className="col-en" style={{ color: '#16a34a' }} onClick={() => speakOrNavigate(item.cardinal)}>{item.cardinal}</td>
+                            <td className="col-en" style={{ color: '#ea580c' }} onClick={() => speakOrNavigate(item.ordinal)}>{item.ordinal}</td>
+                            <td className="col-cn">大数字 {i + 1}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
@@ -10619,135 +10581,233 @@ function App() {
           {/* 变形扩展 */}
           {extendTab === 'transform' && (
             <>
-              <div className="segmented">
-                <button className={transformTab === 'adjToAdverb' ? 'active' : ''} onClick={() => setTransformTab('adjToAdverb')}>形容词变副词</button>
-                <button className={transformTab === 'comparative' ? 'active' : ''} onClick={() => setTransformTab('comparative')}>比较级最高级</button>
-                <button className={transformTab === 'pastTense' ? 'active' : ''} onClick={() => setTransformTab('pastTense')}>过去式过去分词</button>
-                <button className={transformTab === 'presentParticiple' ? 'active' : ''} onClick={() => setTransformTab('presentParticiple')}>现在分词</button>
-                <button className={transformTab === 'nounPlural' ? 'active' : ''} onClick={() => setTransformTab('nounPlural')}>名词复数</button>
-                <button className={transformTab === 'irregular' ? 'active' : ''} onClick={() => setTransformTab('irregular')}>不规则动词表</button>
+              <div className="ext2-tabs" role="tablist" aria-label="变形与词性变换分类">
+                <button role="tab" aria-selected={transformTab === 'wordFormation' ? 'true' : 'false'} className={transformTab === 'wordFormation' ? 'active' : ''} onClick={() => setTransformTab('wordFormation')}>★词性变换</button>
+                <button role="tab" aria-selected={transformTab === 'adjToAdverb' ? 'true' : 'false'} className={transformTab === 'adjToAdverb' ? 'active' : ''} onClick={() => setTransformTab('adjToAdverb')}>形容词变副词</button>
+                <button role="tab" aria-selected={transformTab === 'comparative' ? 'true' : 'false'} className={transformTab === 'comparative' ? 'active' : ''} onClick={() => setTransformTab('comparative')}>比较级最高级</button>
+                <button role="tab" aria-selected={transformTab === 'pastTense' ? 'true' : 'false'} className={transformTab === 'pastTense' ? 'active' : ''} onClick={() => setTransformTab('pastTense')}>过去式过去分词</button>
+                <button role="tab" aria-selected={transformTab === 'presentParticiple' ? 'true' : 'false'} className={transformTab === 'presentParticiple' ? 'active' : ''} onClick={() => setTransformTab('presentParticiple')}>现在分词</button>
+                <button role="tab" aria-selected={transformTab === 'nounPlural' ? 'true' : 'false'} className={transformTab === 'nounPlural' ? 'active' : ''} onClick={() => setTransformTab('nounPlural')}>名词复数</button>
+                <button role="tab" aria-selected={transformTab === 'irregular' ? 'true' : 'false'} className={transformTab === 'irregular' ? 'active' : ''} onClick={() => setTransformTab('irregular')}>不规则动词表</button>
               </div>
+
+              {/* ★ 词性变换：语法填空必考 —— 判断技巧 + 转换规则 + 易错词 */}
+              {transformTab === 'wordFormation' && (
+                <div>
+                  <div className="wf-tip">
+                    <div className="wf-tip-title">语法填空·词性变换 三步法</div>
+                    <div className="wf-tip-line"><b>① 定词性</b>：看空格前后锚点（冠词/系动词/动词…）判断填名/动/形/副</div>
+                    <div className="wf-tip-line"><b>② 定方向</b>：括号词是什么词性 → 要变成什么词性（v→n、adj→adv…）</div>
+                    <div className="wf-tip-line"><b>③ 加词缀</b>：套用下方规则表，注意拼写陷阱</div>
+                    <div className="wf-tip-line" style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 4 }}>↔ 下方表格可左右滑动查看完整内容</div>
+                  </div>
+
+                  {/* 一、判断词性 */}
+                  <div className="ext2-group">
+                    <div className="ext2-group-hd"><span className="ext2-group-title">① 先定词性：看位置锁定答案</span><span className="ext2-group-count">4 步定位法</span></div>
+                    <div className="ext2-table-wrap">
+                      <table className="ext2-table ext2-table-wide">
+                        <thead><tr><th className="col-no">#</th><th>填什么</th><th>判断信号（看空格前后）</th><th>记忆口诀</th><th>真题示例</th></tr></thead>
+                        <tbody>
+                          {posJudgeRules.map((r, i) => (
+                            <tr key={i}>
+                              <td className="col-no">{i + 1}</td>
+                              <td><span className="wf-pos-badge">{r.pos} {r.badge}</span></td>
+                              <td className="col-cn">{r.signal}</td>
+                              <td className="wf-mnemonic">{r.mnemonic}</td>
+                              <td className="cell-ex">
+                                {r.samples.map((s, j) => (
+                                  <div key={j} style={{ marginBottom: 4 }}>
+                                    <span onClick={() => speak(s.en, settings.speakRate)} style={{ cursor: 'pointer' }}>{s.en}</span>
+                                    {' → '}<b style={{ color: '#16a34a' }}>{s.ans}</b>
+                                    <div className="col-sub">↳ {s.why}</div>
+                                  </div>
+                                ))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* 二、转换规则 */}
+                  <div className="ext2-group">
+                    <div className="ext2-group-hd"><span className="ext2-group-title">② 再定方向：词性转换规则表</span><span className="ext2-group-count">6 大方向</span></div>
+                    {wordFormationRules.map((rule, i) => (
+                      <div key={i} className="wf-rule-block">
+                        <div className="wf-rule-head"><span className="wf-rule-badge">{rule.badge}</span><b>{rule.from}</b></div>
+                        <div className="ext2-table-wrap">
+                          <table className="ext2-table ext2-table-wide">
+                            <thead><tr><th>词缀</th><th>要点</th><th>例词（点击发音）</th></tr></thead>
+                            <tbody>
+                              {rule.groups.map((g, j) => (
+                                <tr key={j}>
+                                  <td className="col-en">{g.suffix}</td>
+                                  <td className="col-cn">{g.note}</td>
+                                  <td className="cell-words">
+                                    {g.pairs.map((p, k) => (
+                                      <span key={k} onClick={() => speakOrNavigate(p[1].split(' / ')[0])} style={{ marginRight: 10 }}>
+                                        {p[0]} → <b style={{ color: '#16a34a' }}>{p[1]}</b>（{p[2]}）
+                                      </span>
+                                    ))}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 三、易错词 */}
+                  <div className="ext2-group">
+                    <div className="ext2-group-hd"><span className="ext2-group-title">③ 高频易错词：真题里反复考</span><span className="ext2-group-count">{trickyWordForms.length} 组</span></div>
+                    <div className="ext2-table-wrap">
+                      <table className="ext2-table ext2-table-wide">
+                        <thead><tr><th className="col-no">#</th><th>原词（点击发音）</th><th>正确变形</th><th>转换</th><th>易错提醒</th><th>真题语境</th></tr></thead>
+                        <tbody>
+                          {trickyWordForms.map((w, i) => (
+                            <tr key={i}>
+                              <td className="col-no">{i + 1}</td>
+                              <td className="col-en" onClick={() => speakOrNavigate(w.base)}>{w.base}</td>
+                              <td className="col-cn" style={{ color: '#16a34a', fontWeight: 700 }}>{w.right}</td>
+                              <td><span className="cell-cat">{w.pos}</span></td>
+                              <td className="col-cn">{w.note}</td>
+                              <td className="cell-ex"><i onClick={() => speak(w.real, settings.speakRate)} style={{ cursor: 'pointer' }}>{w.real}</i></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* 形容词变副词 */}
               {transformTab === 'adjToAdverb' && (
-                <div className="affixList">
-                  {adjToAdverbRules.map((ruleData, i) => (
-                    <div key={i} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#2563eb', fontSize: 15 }}>{ruleData.rule}</span>
-                      </div>
-                      <div className="affixExamples">
-                        {ruleData.examples.map((ex, j) => (
-                          <span key={j} className="affixExample" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(ex.adj)}>
-                            <b>{ex.adj}</b> → {ex.adverb}{ex.meaning && <span className="sceneWordMeaning">（{ex.meaning}）</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>规则</th><th>形容词（点击发音）</th><th>副词</th><th>中文</th></tr></thead>
+                    <tbody>
+                      {adjToAdverbRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
+                        <tr key={ruleData.rule + j}>
+                          <td className="col-no">{j + 1}</td>
+                          <td><span className="cell-cat">{ruleData.rule}</span></td>
+                          <td className="col-en" onClick={() => speakOrNavigate(ex.adj)}>{ex.adj}</td>
+                          <td className="col-cn">{ex.adverb}</td>
+                          <td className="col-sub">{ex.meaning || '—'}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               {/* 比较级最高级 */}
               {transformTab === 'comparative' && (
-                <div className="affixList">
-                  {comparativeRules.map((ruleData, i) => (
-                    <div key={i} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#7c3aed', fontSize: 15 }}>{ruleData.rule}</span>
-                      </div>
-                      <div className="affixExamples">
-                        {ruleData.examples.map((ex, j) => (
-                          <span key={j} className="affixExample" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(ex.word)}>
-                            <b>{ex.word}</b> → 比较级: {ex.comparative} / 最高级: {ex.superlative}{ex.meaning && <span className="sceneWordMeaning">（{ex.meaning}）</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>规则</th><th>原级（点击发音）</th><th>比较级</th><th>最高级</th><th>中文</th></tr></thead>
+                    <tbody>
+                      {comparativeRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
+                        <tr key={ruleData.rule + j}>
+                          <td className="col-no">{j + 1}</td>
+                          <td><span className="cell-cat">{ruleData.rule}</span></td>
+                          <td className="col-en" onClick={() => speakOrNavigate(ex.word)}>{ex.word}</td>
+                          <td className="col-cn">{ex.comparative}</td>
+                          <td className="col-cn">{ex.superlative}</td>
+                          <td className="col-sub">{ex.meaning || '—'}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               {/* 过去式过去分词 */}
               {transformTab === 'pastTense' && (
-                <div className="affixList">
-                  {pastTenseRules.map((ruleData, i) => (
-                    <div key={i} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#dc2626', fontSize: 15 }}>{ruleData.rule}</span>
-                      </div>
-                      <div className="affixExamples">
-                        {ruleData.examples.map((ex, j) => (
-                          <span key={j} className="affixExample" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(ex.verb)}>
-                            <b>{ex.verb}</b> → 过去式: {ex.pastTense} / 过去分词: {ex.pastParticiple}{ex.meaning && <span className="sceneWordMeaning">（{ex.meaning}）</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>规则</th><th>动词原形（点击发音）</th><th>过去式</th><th>过去分词</th><th>中文</th></tr></thead>
+                    <tbody>
+                      {pastTenseRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
+                        <tr key={ruleData.rule + j}>
+                          <td className="col-no">{j + 1}</td>
+                          <td><span className="cell-cat">{ruleData.rule}</span></td>
+                          <td className="col-en" onClick={() => speakOrNavigate(ex.verb)}>{ex.verb}</td>
+                          <td className="col-cn">{ex.pastTense}</td>
+                          <td className="col-cn">{ex.pastParticiple}</td>
+                          <td className="col-sub">{ex.meaning || '—'}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               {/* 现在分词 */}
               {transformTab === 'presentParticiple' && (
-                <div className="affixList">
-                  {presentParticipleRules.map((ruleData, i) => (
-                    <div key={i} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#059669', fontSize: 15 }}>{ruleData.rule}</span>
-                      </div>
-                      <div className="affixExamples">
-                        {ruleData.examples.map((ex, j) => (
-                          <span key={j} className="affixExample" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(ex.verb)}>
-                            <b>{ex.verb}</b> → {ex.presentParticiple}{ex.meaning && <span className="sceneWordMeaning">（{ex.meaning}）</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>规则</th><th>动词（点击发音）</th><th>现在分词</th><th>中文</th></tr></thead>
+                    <tbody>
+                      {presentParticipleRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
+                        <tr key={ruleData.rule + j}>
+                          <td className="col-no">{j + 1}</td>
+                          <td><span className="cell-cat">{ruleData.rule}</span></td>
+                          <td className="col-en" onClick={() => speakOrNavigate(ex.verb)}>{ex.verb}</td>
+                          <td className="col-cn">{ex.presentParticiple}</td>
+                          <td className="col-sub">{ex.meaning || '—'}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               {/* 名词复数 */}
               {transformTab === 'nounPlural' && (
-                <div className="affixList">
-                  {nounPluralRules.map((ruleData, i) => (
-                    <div key={i} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#d97706', fontSize: 15 }}>{ruleData.rule}</span>
-                      </div>
-                      <div className="affixExamples">
-                        {ruleData.examples.map((ex, j) => (
-                          <span key={j} className="affixExample" style={{ cursor: 'pointer' }} onClick={() => speakOrNavigate(ex.singular)}>
-                            <b>{ex.singular}</b> → {ex.plural}{ex.meaning && <span className="sceneWordMeaning">（{ex.meaning}）</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="ext2-table-wrap">
+                  <table className="ext2-table">
+                    <thead><tr><th className="col-no">#</th><th>规则</th><th>单数（点击发音）</th><th>复数</th><th>中文</th></tr></thead>
+                    <tbody>
+                      {nounPluralRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
+                        <tr key={ruleData.rule + j}>
+                          <td className="col-no">{j + 1}</td>
+                          <td><span className="cell-cat">{ruleData.rule}</span></td>
+                          <td className="col-en" onClick={() => speakOrNavigate(ex.singular)}>{ex.singular}</td>
+                          <td className="col-cn">{ex.plural}</td>
+                          <td className="col-sub">{ex.meaning || '—'}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
                 </div>
               )}
 
               {/* 不规则动词表 */}
               {transformTab === 'irregular' && (
-                <div className="affixList">
-                  {Object.entries(irregularVerbs).map(([type, verbs]) => (
-                    <div key={type} className="affixCard">
-                      <div className="affixHeader">
-                        <span className="affixName" style={{ color: '#dc2626', fontSize: 15 }}>{type}</span>
-                        <span className="affixProperty">共 {verbs.length} 个</span>
-                      </div>
-                      <div style={{ marginTop: 8 }}>
+                Object.entries(irregularVerbs).map(([type, verbs]) => (
+                  <div className="ext2-table-wrap" key={type}>
+                    <table className="ext2-table">
+                      <caption>{type} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: 12 }}>· 共 {verbs.length} 个</span></caption>
+                      <thead><tr><th className="col-no">#</th><th>原形（点击发音）</th><th>过去式</th><th>过去分词</th><th>中文</th></tr></thead>
+                      <tbody>
                         {verbs.map((v, i) => (
-                          <div key={i} className="affixExample" style={{ display: 'block', marginBottom: 6, cursor: 'pointer' }} onClick={() => speakOrNavigate(v.verb)}>
-                            <b>{v.verb}</b> — 过去式: <span style={{ color: '#2563eb' }}>{v.pastTense}</span> — 过去分词: <span style={{ color: '#7c3aed' }}>{v.pastParticiple}</span>
-                            {v.meaning && <span className="sceneWordMeaning">（{v.meaning}）</span>}
-                          </div>
+                          <tr key={i}>
+                            <td className="col-no">{i + 1}</td>
+                            <td className="col-en" onClick={() => speakOrNavigate(v.verb)}>{v.verb}</td>
+                            <td className="col-cn">{v.pastTense}</td>
+                            <td className="col-cn">{v.pastParticiple}</td>
+                            <td className="col-sub">{v.meaning || '—'}</td>
+                          </tr>
                         ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                ))
               )}
             </>
           )}
