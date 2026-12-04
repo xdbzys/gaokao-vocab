@@ -1,8 +1,15 @@
 {
   "product": "背群英",
   "packageName": "com.gaokao.vocab",
-  "latest": "v3.6.7",
+  "latest": "v3.7.0",
   "releases": [
+    {
+      "version": "v3.7.0",
+      "items": [
+        "优化 · 全站改为纯上下滑动：扩展页标签栏与所有表格自动换行，不再需要左右滑动",
+        "提速 · 显式锁定 React 生产版构建，网页版预加载默认词库分片，首屏更快"
+      ]
+    },
     {
       "version": "v3.6.7",
       "items": [

@@ -438,11 +438,9 @@ textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
 
 .posFilterRow {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
   padding: 4px 0 10px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
 }
 
 .posFilterRow::-webkit-scrollbar { display: none; }
@@ -4070,9 +4068,10 @@ body.eye-care .importDoneMsg{color:#2c5c3b}
 
 /* ===== v3.6.5 扩展页「一览式」排版：分组卡片 + 双列网格 + 可滚动标签栏 ===== */
 /* 顶部/子级标签栏：横向滚动不换行，7 个主标签一屏可见、不挤成两行 */
-.ext2-tabs{display:flex;gap:6px;padding:5px;border-radius:14px;background:var(--border-light);margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+/* v3.7.0：标签栏改为自动换行，页面只上下滑动、不再左右滑动 */
+.ext2-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:5px;border-radius:14px;background:var(--border-light);margin-bottom:14px}
 .ext2-tabs::-webkit-scrollbar{display:none}
-.ext2-tabs button{flex:0 0 auto;white-space:nowrap;background:transparent;color:var(--text-secondary);font-size:13px;padding:9px 15px;border-radius:10px;font-weight:600}
+.ext2-tabs button{flex:0 1 auto;white-space:nowrap;background:transparent;color:var(--text-secondary);font-size:13px;padding:8px 12px;border-radius:10px;font-weight:600}
 .ext2-tabs button.active{background:var(--primary);color:#fff;box-shadow:0 2px 8px rgba(59,130,246,.25)}
 /* 板块说明条：一句话讲清本板块怎么用 */
 .ext2-note{font-size:12.5px;color:var(--text-secondary);background:var(--primary-bg);border-left:3px solid var(--primary);border-radius:0 8px 8px 0;padding:7px 12px;margin:2px 0 12px;line-height:1.6}
@@ -4105,14 +4104,15 @@ body.eye-care .importDoneMsg{color:#2c5c3b}
 body.eye-care .ext2-group-title,body.eye-care .ext2-kv b,body.eye-care .ext2-phrase-en{color:#2c5c3b}
 body.eye-care .ext2-sent{background:#e6f0e8}
 /* ===== v3.6.6 扩展页表格化：一览无余、列对齐 ===== */
-.ext2-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:12px}
-.ext2-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5;min-width:100%}
-.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:9px 12px;white-space:nowrap;border-bottom:2px solid var(--primary-light)}
+/* v3.7.0：表格不再横向滑动——去掉 min-width，内容自动换行，整页只上下滑 */
+.ext2-table-wrap{overflow-x:hidden;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:12px}
+.ext2-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;min-width:0}
+.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:9px 12px;white-space:normal;overflow-wrap:anywhere;border-bottom:2px solid var(--primary-light)}
 .ext2-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
 .ext2-table tbody tr:last-child td{border-bottom:none}
 .ext2-table tbody tr:nth-child(even){background:var(--bg-secondary,var(--border-light))}
 .ext2-table tbody tr:hover{background:var(--primary-bg)}
-.ext2-table .col-en{font-weight:700;color:var(--primary-dark);cursor:pointer;white-space:nowrap}
+.ext2-table .col-en{font-weight:700;color:var(--primary-dark);cursor:pointer;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ext2-table .col-en:hover{text-decoration:underline}
 .ext2-table .col-cn{color:var(--text-secondary)}
 .ext2-table .col-sub{color:var(--text-tertiary);font-size:12px}
@@ -4129,11 +4129,12 @@ body.eye-care .ext2-sent{background:#e6f0e8}
 .ext2-table .cell-words{color:var(--text-secondary);font-size:12px;line-height:1.7}
 .ext2-table .cell-words span{cursor:pointer;color:var(--primary-dark)}
 .ext2-table .cell-words span:hover{text-decoration:underline}
-.ext2-table .cell-more{color:var(--primary);font-size:12px;cursor:pointer;white-space:nowrap;font-weight:600}
-/* 列多/英文密集的表格：给足最小宽度，纵向更易读，窄屏横向滑动查看 */
-.ext2-table.ext2-table-wide{min-width:640px}
-.ext2-table.ext2-table-wide td{word-break:break-word}
-.ext2-table-wrap-hint{display:block;font-size:11px;color:var(--text-tertiary);text-align:right;margin-top:-6px;margin-bottom:10px}
+.ext2-table .cell-more{color:var(--primary);font-size:12px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;font-weight:600;display:inline-block}
+/* v3.7.0：宽表格也自适应容器宽度，英文按单词换行，不再横向滑动 */
+.ext2-table.ext2-table-wide{min-width:0;width:100%}
+.ext2-table.ext2-table-wide td{word-break:break-word;overflow-wrap:anywhere}
+/* 横滑提示已无意义，隐藏 */
+.ext2-table-wrap-hint{display:none;font-size:11px;color:var(--text-tertiary);text-align:right;margin-top:-6px;margin-bottom:10px}
 .ext2-table caption{caption-side:top;text-align:left;font-size:13px;font-weight:800;color:var(--primary-dark);padding:4px 2px 8px}
 body.eye-care .ext2-table thead th{color:#2c5c3b}
 body.eye-care .ext2-table .col-en,body.eye-care .ext2-table .cell-ex b,body.eye-care .ext2-table .cell-words span{color:#2c5c3b}
@@ -4155,3 +4156,48 @@ body.eye-care .wf-tip-line b{color:#3f7d52}
 body.eye-care .wf-pos-badge{background:#3f7d52}
 body.eye-care .wf-mnemonic{color:#8a5a1f;background:#f6ecd8}
 body.eye-care .wf-rule-badge{background:#3f7d52}
+
+/* ===== v3.6.8 扩展页固定窗口滚动：页面不再随内容变长，标签栏固定，内容在窗口内滚动 ===== */
+.panel-extend{
+  display:flex;
+  flex-direction:column;
+  /* .app 顶部约 26px；底部 tabbar 约 76px（bottom10 + 高约56 + 间隙）；再留 8px 呼吸 */
+  height:calc(100vh - 26px - 92px);
+  height:calc(100dvh - 26px - 92px);
+  min-height:320px;
+  padding-bottom:10px;
+  overflow:hidden;
+}
+.panel-extend > .ext-main-tabs{
+  flex:0 0 auto;
+  margin-bottom:10px;
+  /* 主标签栏自动换行、不横滑，固定在窗口顶部不随内容滚走 */
+  position:relative;
+  z-index:6;
+  box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+.panel-extend > .ext-scroll{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding:2px 2px 8px;
+  /* 隐藏滚动条但保留滚动能力 */
+  scrollbar-width:thin;
+}
+.panel-extend > .ext-scroll::-webkit-scrollbar{width:4px}
+.panel-extend > .ext-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+/* 二级标签栏在滚动容器顶部吸顶，切换板块不用来回找 */
+.panel-extend .ext-scroll .ext2-tabs{position:sticky;top:0;z-index:5;margin-bottom:10px;padding:5px;background:var(--bg-card);box-shadow:0 2px 6px rgba(0,0,0,.04)}
+/* 表头在各自表格滚动时吸顶（若表格自身有滚动容器） */
+.panel-extend .ext-scroll .ext2-table thead th{position:sticky;top:0;z-index:3}
+/* 减少顶部第一个板块的多余留白 */
+.panel-extend .ext-scroll > div:first-child{margin-top:2px!important}
+body.eye-care .panel-extend > .ext-scroll .ext2-tabs{background:#eef5ec}
+/* v3.6.8 细节：序号不换行（100条时 10/11 不会被拆行）；sticky 标签用实色底避免透字 */
+.ext2-table .col-no{white-space:nowrap;min-width:36px}
+.panel-extend .ext-scroll .ext2-tabs{background:var(--bg-card)}
+body.eye-care .panel-extend .ext-scroll .ext2-tabs{background:#eef5ec}
+.panel-extend .ext-scroll .ext2-table thead th{background:var(--bg-card)}

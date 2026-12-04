@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.6.7';
+const APP_VERSION = '3.7.0';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 350;
+const APP_VERSION_CODE = 351;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -1274,6 +1274,20 @@ function posOfSense(meaningFull, answer) {
 function primaryPos(pos) {
   var m = String(pos || '').match(/^\s*([a-zA-Z]+\.)/);
   return m ? m[1].toLowerCase().replace(/^a\.$/, 'adj.').replace(/^ad\.$/, 'adv.') : '';
+}
+/* v3.6.9 修复「中文考频导致词性丢失」的最终兜底：
+   用户导入词 / 生僻词常常 pos 字段为空，且不在 CORE_POS_TABLE / FAM_POS_TABLE 里，
+   此前 quizPos 三步全落空就返回空串 → 词性彻底消失。这里从完整释义串里扫描
+   任意位置的词性标记（如「v. 放弃」「n. 苹果；v. 拍照」取靠前那个），保证只要有
+   任何词性线索就不会丢失；真正的最后一道防线回退题干整体词性。 */
+function posFromMeaning(meaningFull) {
+  var m = String(meaningFull || '').match(/(?:^|[\s，,；;、（(])(vt|vi|v|n|adj|adv|a|ad|prep|pron|conj|num|art|interj|aux|abbr)\s*\./i);
+  if (!m) return '';
+  var p = String(m[1]).toLowerCase();
+  if (p === 'a') p = 'adj.';
+  else if (p === 'ad') p = 'adv.';
+  else p = p + '.';
+  return p;
 }
 // 高考义项精简：仅保留可判定为「核心义 / 熟词生义」的义项。
 // 若该词根本没有核心/生义数据（如用户导入词），则保留原义项，绝不臆断删除。
@@ -7319,7 +7333,10 @@ function App() {
     let pos = '';
     if (meaningScopeNow === 'familiar') pos = FAM_POS_TABLE[key] || '';
     else if (meaningScopeNow === 'highfreq') pos = CORE_POS_TABLE[key] || '';
-    if (!pos) pos = posOfSense(item.meaningFull || item.meaning, quizAnswer(item));
+    const full = item.meaningFull || item.meaning || '';
+    if (!pos) pos = posOfSense(full, quizAnswer(item));
+    // v3.6.9：以上都落空时，从完整释义串任意位置提取词性，避免导入词/生僻词词性丢失
+    if (!pos) pos = posFromMeaning(full);
     return pos || primaryPos(item.pos);
   };
 
@@ -9314,6 +9331,8 @@ function App() {
                     );
                   })()}
                   <h3>{displayCurrent.term} &middot; {showDetail ? <Meanings text={displayCurrent.meaningFull || displayCurrent.meaning} /> : quizAnswer(displayCurrent)}</h3>
+                  {/* v3.6.9：答案区词性常驻显示，跟随答案义项（题干词性同源），不再因中文考频出现而丢失 */}
+                  {quizPos(displayCurrent) && <p className="answerPosText" style={{ color: posColor(quizPos(displayCurrent)), fontWeight: 600, fontSize: '1.05em', margin: '2px 0 5px' }}>{quizPos(displayCurrent)}</p>}
                   {showDetail && <p className="muted">{displayCurrent.pos} &middot; {displayCurrent.source}</p>}
                   {/* v3.6.1：背诵页答题后直接显示中文考频（等级 + 真题次数） */}
                   {(selected || showBack) && (() => {
@@ -10058,7 +10077,7 @@ function App() {
             }
             return (
               <>
-                <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
                   {studyDates.map(d => {
                     const dateObj = new Date(d);
                     const isToday = d === getToday();
@@ -10180,8 +10199,8 @@ function App() {
 
       {/* ====== 扩展页（词根词缀+对比+易错词） ====== */}
       {section === 'extend' && (
-        <section className="panel">
-          <div className="ext2-tabs" role="tablist" aria-label="扩展学习分类">
+        <section className="panel panel-extend">
+          <div className="ext2-tabs ext-main-tabs" role="tablist" aria-label="扩展学习分类">
             <button role="tab" aria-selected={extendTab === 'phrase'} className={extendTab === 'phrase' ? 'active' : ''} onClick={() => setExtendTab('phrase')}>高考短语</button>
             <button role="tab" aria-selected={extendTab === 'essay'} className={extendTab === 'essay' ? 'active' : ''} onClick={() => setExtendTab('essay')}>作文素材</button>
             <button role="tab" aria-selected={extendTab === 'affix'} className={extendTab === 'affix' ? 'active' : ''} onClick={() => setExtendTab('affix')}>词根词缀</button>
@@ -10191,6 +10210,7 @@ function App() {
             <button role="tab" aria-selected={extendTab === 'transform'} className={extendTab === 'transform' ? 'active' : ''} onClick={() => setExtendTab('transform')}>变形扩展</button>
           </div>
 
+          <div className="ext-scroll">
           {/* 高考短语 —— v3.6.0：同一介词 / 同一单词不同介词搭配聚集，逐条标注考频 */}
           {extendTab === 'phrase' && (() => {
             const groups = (phraseGroupBy === 'verb' ? gaokaoPhraseData.byVerb : gaokaoPhraseData.byPreposition) || [];
@@ -10811,6 +10831,7 @@ function App() {
               )}
             </>
           )}
+          </div>
         </section>
       )}
 
