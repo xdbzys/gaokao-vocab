@@ -1,11 +1,11 @@
 {
-  "version": "3.6.7",
-  "versionCode": 366,
+  "version": "3.7.0",
+  "versionCode": 368,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4745742,
-  "apkSha256": "e7df196524bbad853370dc53a783417e8f057a95b4da7d73f41885c9981a645d",
-  "changelog": "【v3.6.7】扩展页全面升级 · 词性变换必考专项\n· 新增 · 语法填空「词性变换」三步法：定词性→定方向→加词缀，含 4 步定位表 + 6 大转换规则 + 16 组高频易错词\n· 新增 · 「读后续写」板块（一英儿、刘晓艳等老师情感描写 + 主题升华 26 句）\n· 改版 · 扩展页全面表格化：作文/词根/短语/"
+  "apkSize": 4746477,
+  "apkSha256": "d62aed8cffe80147c5f9325660b2cf52119e1da5bde492fb676d1cc02fa2fed7",
+  "changelog": "【v3.7.0】纯上下滑动 · 启动提速\n· 优化 · 全站改为纯上下滑动：扩展页标签栏与所有表格自动换行，不再需要左右滑动\n· 提速 · 显式锁定 React 生产版构建，网页版预加载默认词库分片，首屏更快"
 }
