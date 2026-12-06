@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.7.0';
+const APP_VERSION = '3.7.1';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -10348,10 +10348,10 @@ function App() {
                 <button className={affixTab === 'suffix' ? 'active' : ''} onClick={() => setAffixTab('suffix')}>后缀</button>
                 <button className={affixTab === 'root' ? 'active' : ''} onClick={() => setAffixTab('root')}>词根</button>
               </div>
-              <div className="ext2-note">{affixTab === 'prefix' ? '前缀改变词义方向（否定/时间/程度/位置）' : affixTab === 'suffix' ? '后缀主要改变词性，附常考词性转换' : '词根是单词的核心，掌握一个词根可猜一串词'} · 点「显示词库单词」看例词。</div>
+              <div className="ext2-note">{affixTab === 'prefix' ? '前缀改变词义方向（否定/时间/程度/位置）' : affixTab === 'suffix' ? '后缀主要改变词性，附常考词性转换' : '词根是单词的核心，掌握一个词根可猜一串词'} · 点「例词」看词库单词。</div>
               <div className="ext2-table-wrap">
                 <table className="ext2-table ext2-table-wide">
-                  <thead><tr><th className="col-no">#</th><th>{affixTab === 'root' ? '词根' : affixTab === 'suffix' ? '后缀' : '前缀'}</th><th>中文意义</th><th>高考考点</th><th>词库例词</th></tr></thead>
+                  <thead><tr><th className="col-no">#</th><th>{affixTab === 'root' ? '词根' : affixTab === 'suffix' ? '后缀' : '前缀'}</th><th>中文意义</th><th>高考考点</th><th style={{ minWidth: 46 }}>例词</th></tr></thead>
                   <tbody>
                     {(affixTab === 'prefix' ? affixData.prefixes : affixTab === 'suffix' ? affixData.suffixes : affixData.roots).map(([name, meaning, property, examPoint, examples], i) => (
                       <React.Fragment key={i}>
@@ -10360,7 +10360,7 @@ function App() {
                           <td className="col-en" style={{ color: affixTab === 'root' ? '#7c3aed' : '#2563eb' }}>{name}</td>
                           <td className="col-cn">{meaning}<div style={{ marginTop: 3 }}><span className="cell-cat">{property}</span></div></td>
                           <td className="cell-ex">{examPoint || '—'}</td>
-                          <td><span className="cell-more" onClick={() => setShowAffixWords(prev => ({ ...prev, [name]: !prev[name] }))}>{showAffixWords[name] ? '收起' : '查看词库单词'}</span></td>
+                          <td><span className="cell-more" style={{ whiteSpace: 'nowrap' }} onClick={() => setShowAffixWords(prev => ({ ...prev, [name]: !prev[name] }))}>{showAffixWords[name] ? '收起' : '例词'}</span></td>
                         </tr>
                         {showAffixWords[name] && (
                           <tr><td colSpan="5" style={{ background: 'var(--primary-bg)' }}>
@@ -10619,7 +10619,7 @@ function App() {
                     <div className="wf-tip-line"><b>① 定词性</b>：看空格前后锚点（冠词/系动词/动词…）判断填名/动/形/副</div>
                     <div className="wf-tip-line"><b>② 定方向</b>：括号词是什么词性 → 要变成什么词性（v→n、adj→adv…）</div>
                     <div className="wf-tip-line"><b>③ 加词缀</b>：套用下方规则表，注意拼写陷阱</div>
-                    <div className="wf-tip-line" style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 4 }}>↔ 下方表格可左右滑动查看完整内容</div>
+                    <div className="wf-tip-line" style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 4 }}>↓ 下方表格向下滚动查看完整内容</div>
                   </div>
 
                   {/* 一、判断词性 */}

@@ -1,8 +1,15 @@
 {
   "product": "背群英",
   "packageName": "com.gaokao.vocab",
-  "latest": "v3.7.0",
+  "latest": "v3.7.1",
   "releases": [
+    {
+      "version": "v3.7.1",
+      "items": [
+        "排版 · 扩展页表格改为按内容自适应列宽，短列不浪费、长列不挤断词",
+        "排版 · 加大单元格行距、缩短冗余文案，中文不再堆字竖排"
+      ]
+    },
     {
       "version": "v3.7.0",
       "items": [
