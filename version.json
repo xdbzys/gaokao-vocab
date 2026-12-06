@@ -1,11 +1,11 @@
 {
-  "version": "3.7.0",
-  "versionCode": 368,
+  "version": "3.7.1",
+  "versionCode": 369,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4746477,
-  "apkSha256": "d62aed8cffe80147c5f9325660b2cf52119e1da5bde492fb676d1cc02fa2fed7",
-  "changelog": "【v3.7.0】纯上下滑动 · 启动提速\n· 优化 · 全站改为纯上下滑动：扩展页标签栏与所有表格自动换行，不再需要左右滑动\n· 提速 · 显式锁定 React 生产版构建，网页版预加载默认词库分片，首屏更快"
+  "apkSize": 4746594,
+  "apkSha256": "011dea9c91515e4ffc63030315bf03791e025b50a85b24153aeafec11a28491d",
+  "changelog": "【v3.7.1】排版优化 · 字不再挤成一团\n· 排版 · 扩展页表格改为按内容自适应列宽，短列不浪费、长列不挤断词\n· 排版 · 加大单元格行距、缩短冗余文案，中文不再堆字竖排"
 }

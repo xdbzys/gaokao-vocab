@@ -178,9 +178,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2563eb">
 <!-- v3.5.4：入口脚本预加载，与 HTML 解析并行 -->
-<link rel="modulepreload" href="../assets/main.AWKE3Z2K.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
+<link rel="modulepreload" href="../assets/main.75H5LXNG.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
 <title>背群英</title>
-<link rel="icon" type="image/png" href="../assets/icon-3.7.0.png">
+<link rel="icon" type="image/png" href="../assets/icon-3.7.1.png">
 <style>:root {
   --primary: #3b82f6;
   --primary-dark: #2563eb;
@@ -4289,9 +4289,10 @@ body.eye-care .ext2-sent{background:#e6f0e8}
 /* ===== v3.6.6 扩展页表格化：一览无余、列对齐 ===== */
 /* v3.7.0：表格不再横向滑动——去掉 min-width，内容自动换行，整页只上下滑 */
 .ext2-table-wrap{overflow-x:hidden;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:12px}
-.ext2-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;min-width:0}
-.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:9px 12px;white-space:normal;overflow-wrap:anywhere;border-bottom:2px solid var(--primary-light)}
-.ext2-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+/* v3.7.1 排版优化：auto 列宽按内容分配，短列不浪费、长列不挤断词 */
+.ext2-table{width:100%;table-layout:auto;border-collapse:collapse;font-size:13px;line-height:1.6;min-width:0}
+.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:10px 9px;white-space:normal;overflow-wrap:anywhere;border-bottom:2px solid var(--primary-light)}
+.ext2-table tbody td{padding:11px 9px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
 .ext2-table tbody tr:last-child td{border-bottom:none}
 .ext2-table tbody tr:nth-child(even){background:var(--bg-secondary,var(--border-light))}
 .ext2-table tbody tr:hover{background:var(--primary-bg)}
@@ -4602,6 +4603,6 @@ setTimeout(function () {
 }, 30000);
 </script>
 
-<script type="module" src="../assets/main.AWKE3Z2K.js"></script>
+<script type="module" src="../assets/main.75H5LXNG.js"></script>
 </body>
 </html>
