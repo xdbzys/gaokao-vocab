@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.7.1';
+const APP_VERSION = '3.7.2';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 351;
+const APP_VERSION_CODE = 369;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -1567,7 +1567,9 @@ function buildPointIndex() {
       var d = raw[w] || {};
       var pts = (d.examPoints || []).filter(Boolean).map(String);
       var cols = (d.collocations || []).filter(Boolean).map(String);
-      var all = Array.from(new Set(pts.concat(cols)));
+      // v3.7.2：词性变换纳入考点索引，搜「过去式 / 现在分词 / 名词形式」等可命中
+      var forms = Object.keys(d.wordForms || {}).map(function (k) { return k + ' ' + String(d.wordForms[k] || ''); }).filter(Boolean);
+      var all = Array.from(new Set(pts.concat(cols, forms)));
       if (!all.length) return;
       var text = all.join('；');
       idx[w.toLowerCase()] = text;
@@ -9359,6 +9361,19 @@ function App() {
                         <div className="points" style={{ marginTop: 8 }}>
                           <p style={{ fontWeight: 600, color: 'var(--primary-dark)', marginBottom: 4 }}><Icon name="link" />词组搭配</p>
                           {enrichment.collocations.map((p, i) => <p key={i} style={{ cursor: 'pointer' }} onClick={() => speak(extractEnglish(p), settings.speakRate)}>• {p}</p>)}
+                        </div>
+                      )}
+                      {/* v3.7.2：答题后考点区补充「词性变换」（语法填空必考），与详情弹层同源，逐词 wordForms */}
+                      {enrichment.wordForms && Object.keys(enrichment.wordForms).length > 0 && (
+                        <div className="points" style={{ marginTop: 8 }}>
+                          <p style={{ fontWeight: 600, color: 'var(--primary-dark)', marginBottom: 4 }}><Icon name="refresh" />词性变换 · 语法填空必考</p>
+                          <div className="detailFormGrid">
+                            {Object.keys(enrichment.wordForms).filter(k => enrichment.wordForms[k]).map(k => {
+                              const LB = { noun: '名词', adjective: '形容词', adverb: '副词', pastTense: '过去式', pastParticiple: '过去分词', presentParticiple: '现在分词', comparative: '比较级', superlative: '最高级', thirdPerson: '第三人称单数', plural: '复数' };
+                              const v = enrichment.wordForms[k];
+                              return <div className="detailFormItem" key={k}><span className="detailFormLabel">{LB[k] || k}</span><span className="detailFormValue" style={{ cursor: 'pointer' }} onClick={() => speak(v, settings.speakRate)}>{v}</span></div>;
+                            })}
+                          </div>
                         </div>
                       )}
                       {enrichment.derivatives.length > 0 && (
