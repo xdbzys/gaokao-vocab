@@ -1,11 +1,11 @@
 {
   "version": "3.7.2",
-  "versionCode": 369,
+  "versionCode": 370,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
+  "apkSize": 4747130,
+  "apkSha256": "8f53ec95ac90a7176d83341583f60a3e697c2970dd24c39fc738fb7fdb50de59",
   "changelog": "【v3.7.2】考点区补上词性变换\n· 新增 · 答题后考点区补齐「词性变换」：名词/形容词/副词/过去式/过去分词/现在分词/比较级/最高级逐项展示，语法填空必考\n· 优化 · 词性变换纳入考点搜索，搜「过去式」「现在分词」「名词形式」等直接定位单词"
 }
