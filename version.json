@@ -1,11 +1,11 @@
 {
   "version": "3.7.3",
-  "versionCode": 369,
+  "versionCode": 371,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
-  "changelog": "【v3.7.3】扩展页显示错乱根治 · 全版本美化\n· 修复 · 扩展页英文逐字母折断：The Spring Festival 曾被拆成 the Sprin-g Festiv-al，现改为按完整单词换行\n· 修复 · 数字日期/词根词缀表格长单词被拆：January→Janua-ry、disappear→disappea-r 全部修正\n· 优化 · 高考短语/作文素材/词根词缀/数字日期/变形扩展全部表格按列数精确分配宽度，一览无余不裁切\n· 优化 · 网页版与安卓版同源修复，扩展页排版一致清晰"
+  "apkSize": 4747635,
+  "apkSha256": "3dfb6ea26eca1568e9ac543f04035f2b69d2e6183806cf757d8d0bedf81a34dc",
+  "changelog": "【v3.7.3】扩展页显示错乱根治 · 全版本美化\n· 修复 · 扩展页英文逐字母折断：The Spring Festival 曾被拆成 the Sprin-g Festiv-al，现改为按完整单词换行\n· 修复 · 数字日期/词根词缀表格长单词被拆：January→Janua-ry、disappear→disappe"
 }
