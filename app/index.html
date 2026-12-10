@@ -178,9 +178,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2563eb">
 <!-- v3.5.4：入口脚本预加载，与 HTML 解析并行 -->
-<link rel="modulepreload" href="../assets/main.MELW4ZOI.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
+<link rel="modulepreload" href="../assets/main.K5AZU3ER.js"><link rel="prefetch" href="../assets/chunk-seeds-3500.UBBJHQ3G.js">
 <title>背群英</title>
-<link rel="icon" type="image/png" href="../assets/icon-3.7.2.png">
+<link rel="icon" type="image/png" href="../assets/icon-3.7.3.png">
 <style>:root {
   --primary: #3b82f6;
   --primary-dark: #2563eb;
@@ -4289,14 +4289,19 @@ body.eye-care .ext2-sent{background:#e6f0e8}
 /* ===== v3.6.6 扩展页表格化：一览无余、列对齐 ===== */
 /* v3.7.0：表格不再横向滑动——去掉 min-width，内容自动换行，整页只上下滑 */
 .ext2-table-wrap{overflow-x:hidden;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:12px}
-/* v3.7.1 排版优化：auto 列宽按内容分配，短列不浪费、长列不挤断词 */
-.ext2-table{width:100%;table-layout:auto;border-collapse:collapse;font-size:13px;line-height:1.6;min-width:0}
-.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12.5px;text-align:left;padding:10px 9px;white-space:normal;overflow-wrap:anywhere;border-bottom:2px solid var(--primary-light)}
-.ext2-table tbody td{padding:11px 9px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+/* v3.7.3 排版根治：窄屏多列表格英文不再逐字母折断。
+   旧版 overflow-wrap:anywhere 会在任意字符断行，导致 January→Janua-ry、the Spring→the Sprin-g。
+   改为 fixed 布局(防止列撑爆容器被裁切) + 按单词断行(word-break:normal/overflow-wrap:break-word)，
+   长单词整体换行、不拆字母；列宽由下方各表专用规则按列数精确分配。 */
+.ext2-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.6;min-width:0}
+.ext2-table thead th{position:sticky;top:0;z-index:1;background:var(--primary-bg);color:var(--primary-dark);font-weight:800;font-size:12px;text-align:left;padding:9px 6px;white-space:normal;overflow-wrap:break-word;word-break:normal;border-bottom:2px solid var(--primary-light)}
+.ext2-table tbody td{padding:9px 6px;border-bottom:1px solid var(--border);vertical-align:top;word-break:normal;overflow-wrap:break-word}
 .ext2-table tbody tr:last-child td{border-bottom:none}
 .ext2-table tbody tr:nth-child(even){background:var(--bg-secondary,var(--border-light))}
 .ext2-table tbody tr:hover{background:var(--primary-bg)}
-.ext2-table .col-en{font-weight:700;color:var(--primary-dark);cursor:pointer;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.ext2-table .col-en{font-weight:700;color:var(--primary-dark);cursor:pointer;white-space:normal;overflow-wrap:break-word;word-break:normal}
+/* v3.7.3：序号列收紧，把宽度让给内容列 */
+.ext2-table .col-no{width:28px;min-width:28px;padding-left:2px;padding-right:2px}
 .ext2-table .col-en:hover{text-decoration:underline}
 .ext2-table .col-cn{color:var(--text-secondary)}
 .ext2-table .col-sub{color:var(--text-tertiary);font-size:12px}
@@ -4306,17 +4311,46 @@ body.eye-care .ext2-sent{background:#e6f0e8}
 .ext2-table .cell-tag.f-mid{color:#ea580c;background:#ffedd5}
 .ext2-table .cell-tag.f-low{color:#64748b;background:#f1f5f9}
 .ext2-table .cell-cat{font-size:11px;font-weight:700;color:#7c3aed;background:rgba(124,58,237,.10);border-radius:6px;padding:2px 8px;white-space:nowrap}
-.ext2-table .cell-phonetic{color:var(--text-tertiary);font-size:12px;font-family:inherit;white-space:nowrap}
+.ext2-table .cell-phonetic{color:var(--text-tertiary);font-size:11px;font-family:inherit;white-space:normal;word-break:normal;overflow-wrap:break-word}
 .ext2-table .cell-ex{color:var(--text-secondary);font-size:12px}
 .ext2-table .cell-ex b{color:var(--primary-dark);cursor:pointer}
 .ext2-table .cell-ex i{font-style:normal;color:var(--text-tertiary)}
 .ext2-table .cell-words{color:var(--text-secondary);font-size:12px;line-height:1.7}
 .ext2-table .cell-words span{cursor:pointer;color:var(--primary-dark)}
 .ext2-table .cell-words span:hover{text-decoration:underline}
-.ext2-table .cell-more{color:var(--primary);font-size:12px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;font-weight:600;display:inline-block}
+.ext2-table .cell-more{color:var(--primary);font-size:12px;cursor:pointer;white-space:normal;overflow-wrap:break-word;word-break:normal;font-weight:600;display:inline-block}
 /* v3.7.0：宽表格也自适应容器宽度，英文按单词换行，不再横向滑动 */
 .ext2-table.ext2-table-wide{min-width:0;width:100%}
-.ext2-table.ext2-table-wide td{word-break:break-word;overflow-wrap:anywhere}
+.ext2-table.ext2-table-wide td{word-break:normal;overflow-wrap:break-word}
+
+/* ===== v3.7.3 各表专用列宽：按列数精确分配，根治窄屏挤压错乱 ===== */
+/* 3列表（词缀要点）——三列均分 */
+.ext2-table.cols-3 th:nth-child(1),.ext2-table.cols-3 td:nth-child(1){width:28%}
+.ext2-table.cols-3 th:nth-child(2),.ext2-table.cols-3 td:nth-child(2){width:34%}
+.ext2-table.cols-3 th:nth-child(3),.ext2-table.cols-3 td:nth-child(3){width:38%}
+/* 4列表（高考短语/日期表达/高分句型/读后续写）——均分即可，英文与例句各占大头 */
+.ext2-table.cols-4 th:nth-child(2),.ext2-table.cols-4 td:nth-child(2){width:26%}
+.ext2-table.cols-4 th:nth-child(3),.ext2-table.cols-4 td:nth-child(3){width:24%}
+.ext2-table.cols-4 th:nth-child(4),.ext2-table.cols-4 td:nth-child(4){width:30%}
+/* 5列表（作文素材-节日：#/英文/中文/日期/例句）——英文与例句各占大头 */
+.ext2-table.cols-5 th:nth-child(1),.ext2-table.cols-5 td:nth-child(1){width:8%}
+.ext2-table.cols-5 th:nth-child(2),.ext2-table.cols-5 td:nth-child(2){width:24%}
+.ext2-table.cols-5 th:nth-child(3),.ext2-table.cols-5 td:nth-child(3){width:20%}
+.ext2-table.cols-5 th:nth-child(4),.ext2-table.cols-5 td:nth-child(4){width:18%}
+.ext2-table.cols-5 th:nth-child(5),.ext2-table.cols-5 td:nth-child(5){width:30%}
+/* 5列表（词根词缀 affix：#/词根/中文意义/高考考点/例词）——考点列含长单词串需加宽，例词列只是链接收窄 */
+.ext2-table.cols-affix th:nth-child(1),.ext2-table.cols-affix td:nth-child(1){width:8%}
+.ext2-table.cols-affix th:nth-child(2),.ext2-table.cols-affix td:nth-child(2){width:16%}
+.ext2-table.cols-affix th:nth-child(3),.ext2-table.cols-affix td:nth-child(3){width:20%}
+.ext2-table.cols-affix th:nth-child(4),.ext2-table.cols-affix td:nth-child(4){width:44%}
+.ext2-table.cols-affix th:nth-child(5),.ext2-table.cols-affix td:nth-child(5){width:12%}
+/* 6列表（数字日期：#/英文/音标/缩写/中文/例句）——英文优先、音标注销、例句足宽 */
+.ext2-table.cols-6 th:nth-child(1),.ext2-table.cols-6 td:nth-child(1){width:6%}
+.ext2-table.cols-6 th:nth-child(2),.ext2-table.cols-6 td:nth-child(2){width:21%}
+.ext2-table.cols-6 th:nth-child(3),.ext2-table.cols-6 td:nth-child(3){width:16%}
+.ext2-table.cols-6 th:nth-child(4),.ext2-table.cols-6 td:nth-child(4){width:13%}
+.ext2-table.cols-6 th:nth-child(5),.ext2-table.cols-6 td:nth-child(5){width:11%}
+.ext2-table.cols-6 th:nth-child(6),.ext2-table.cols-6 td:nth-child(6){width:33%}
 /* 横滑提示已无意义，隐藏 */
 .ext2-table-wrap-hint{display:none;font-size:11px;color:var(--text-tertiary);text-align:right;margin-top:-6px;margin-bottom:10px}
 .ext2-table caption{caption-side:top;text-align:left;font-size:13px;font-weight:800;color:var(--primary-dark);padding:4px 2px 8px}
@@ -4603,6 +4637,6 @@ setTimeout(function () {
 }, 30000);
 </script>
 
-<script type="module" src="../assets/main.MELW4ZOI.js"></script>
+<script type="module" src="../assets/main.K5AZU3ER.js"></script>
 </body>
 </html>
