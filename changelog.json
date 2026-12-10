@@ -1,8 +1,17 @@
 {
   "product": "背群英",
   "packageName": "com.gaokao.vocab",
-  "latest": "v3.7.2",
+  "latest": "v3.7.3",
   "releases": [
+    {
+      "version": "v3.7.3",
+      "items": [
+        "修复 · 扩展页英文逐字母折断：The Spring Festival 曾被拆成 the Sprin-g Festiv-al，现改为按完整单词换行",
+        "修复 · 数字日期/词根词缀长单词被拆：January→Janua-ry、disappear→disappea-r 全部修正",
+        "优化 · 扩展页全部表格按列数精确分配宽度，一览无余不裁切",
+        "优化 · 网页版与安卓版同源修复，扩展页排版一致清晰"
+      ]
+    },
     {
       "version": "v3.7.2",
       "items": [

@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.7.2';
+const APP_VERSION = '3.7.3';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -10240,7 +10240,7 @@ function App() {
                 <div className="ext2-note">共 {totalPhrases} 条高考高频搭配，按{phraseGroupBy === 'verb' ? '动词' : '介词'}归类 · 红=高频 橙=中频 灰=低频 · 点英文发音</div>
                 {groups.map((g, gi) => (
                   <div key={g.name} className="ext2-table-wrap">
-                    <table className="ext2-table">
+                    <table className="ext2-table cols-4">
                       <caption>{g.label || g.name} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: 12 }}>· {g.items.length} 条</span></caption>
                       <thead><tr><th className="col-no">#</th><th>短语（点击发音）</th><th>中文释义</th><th>考频</th></tr></thead>
                       <tbody>
@@ -10278,7 +10278,7 @@ function App() {
               {/* 节日 / 日期：表格 */}
               {(essaySubTab === 'festivals' || essaySubTab === 'dates') && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className={'ext2-table ' + (essaySubTab === 'festivals' ? 'cols-5' : 'cols-4')}>
                     <thead><tr><th className="col-no">#</th><th>英文</th><th>中文</th>{essaySubTab === 'festivals' && <th>日期</th>}<th>例句 / 用法</th></tr></thead>
                     <tbody>
                       {(() => {
@@ -10300,7 +10300,7 @@ function App() {
               {/* 逻辑衔接词：表格（功能 / 衔接词 / 中文 / 例句） */}
               {essaySubTab === 'connectors' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-5">
                     <thead><tr><th className="col-no">#</th><th>功能</th><th>衔接词</th><th>中文</th><th>例句</th></tr></thead>
                     <tbody>
                       {(essayData.connectors || []).map((c, i) => (
@@ -10319,7 +10319,7 @@ function App() {
               {/* 高分句型：表格（分类 / 英文句型 / 中文），英文点击发音 */}
               {essaySubTab === 'sentences' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-4">
                     <thead><tr><th className="col-no">#</th><th>功能分类</th><th>英文句型（点击发音）</th><th>中文含义</th></tr></thead>
                     <tbody>
                       {(essayData.sentences || []).map((s, i) => (
@@ -10337,7 +10337,7 @@ function App() {
               {/* 读后续写：一英儿/刘晓艳 情感描写 + 主题升华，表格 */}
               {essaySubTab === 'continuation' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-4">
                     <thead><tr><th className="col-no">#</th><th>情感 / 主题</th><th>英文表达（点击发音）</th><th>中文含义</th></tr></thead>
                     <tbody>
                       {(essayData.continuation || []).map((s, i) => (
@@ -10365,7 +10365,7 @@ function App() {
               </div>
               <div className="ext2-note">{affixTab === 'prefix' ? '前缀改变词义方向（否定/时间/程度/位置）' : affixTab === 'suffix' ? '后缀主要改变词性，附常考词性转换' : '词根是单词的核心，掌握一个词根可猜一串词'} · 点「例词」看词库单词。</div>
               <div className="ext2-table-wrap">
-                <table className="ext2-table ext2-table-wide">
+                <table className="ext2-table ext2-table-wide cols-affix">
                   <thead><tr><th className="col-no">#</th><th>{affixTab === 'root' ? '词根' : affixTab === 'suffix' ? '后缀' : '前缀'}</th><th>中文意义</th><th>高考考点</th><th style={{ minWidth: 46 }}>例词</th></tr></thead>
                   <tbody>
                     {(affixTab === 'prefix' ? affixData.prefixes : affixTab === 'suffix' ? affixData.suffixes : affixData.roots).map(([name, meaning, property, examPoint, examples], i) => (
@@ -10556,7 +10556,7 @@ function App() {
                 <div>
                   <p className="muted">点击英文可听发音或查看详情 · 缩写在日记、书信中常用。</p>
                   <div className="ext2-table-wrap">
-                    <table className="ext2-table">
+                    <table className="ext2-table cols-6">
                       <thead><tr><th className="col-no">#</th><th>英文（点击发音）</th><th>音标</th><th>缩写</th><th>中文</th><th>例句</th></tr></thead>
                       <tbody>
                         {(numberDateSubTab === 'months' ? numberDateData.months
@@ -10584,7 +10584,7 @@ function App() {
                 <div>
                   <p className="muted">基数词用于计数，序数词用于顺序和日期 · 点击单词听发音。</p>
                   <div className="ext2-table-wrap">
-                    <table className="ext2-table">
+                    <table className="ext2-table cols-5">
                       <thead><tr><th className="col-no">#</th><th>数字</th><th>基数词（点击发音）</th><th>序数词（点击发音）</th><th>中文</th></tr></thead>
                       <tbody>
                         {numberDateData.numbers.map((item, i) => (
@@ -10641,7 +10641,7 @@ function App() {
                   <div className="ext2-group">
                     <div className="ext2-group-hd"><span className="ext2-group-title">① 先定词性：看位置锁定答案</span><span className="ext2-group-count">4 步定位法</span></div>
                     <div className="ext2-table-wrap">
-                      <table className="ext2-table ext2-table-wide">
+                      <table className="ext2-table ext2-table-wide cols-5">
                         <thead><tr><th className="col-no">#</th><th>填什么</th><th>判断信号（看空格前后）</th><th>记忆口诀</th><th>真题示例</th></tr></thead>
                         <tbody>
                           {posJudgeRules.map((r, i) => (
@@ -10673,7 +10673,7 @@ function App() {
                       <div key={i} className="wf-rule-block">
                         <div className="wf-rule-head"><span className="wf-rule-badge">{rule.badge}</span><b>{rule.from}</b></div>
                         <div className="ext2-table-wrap">
-                          <table className="ext2-table ext2-table-wide">
+                          <table className="ext2-table ext2-table-wide cols-3">
                             <thead><tr><th>词缀</th><th>要点</th><th>例词（点击发音）</th></tr></thead>
                             <tbody>
                               {rule.groups.map((g, j) => (
@@ -10700,7 +10700,7 @@ function App() {
                   <div className="ext2-group">
                     <div className="ext2-group-hd"><span className="ext2-group-title">③ 高频易错词：真题里反复考</span><span className="ext2-group-count">{trickyWordForms.length} 组</span></div>
                     <div className="ext2-table-wrap">
-                      <table className="ext2-table ext2-table-wide">
+                      <table className="ext2-table ext2-table-wide cols-6">
                         <thead><tr><th className="col-no">#</th><th>原词（点击发音）</th><th>正确变形</th><th>转换</th><th>易错提醒</th><th>真题语境</th></tr></thead>
                         <tbody>
                           {trickyWordForms.map((w, i) => (
@@ -10723,7 +10723,7 @@ function App() {
               {/* 形容词变副词 */}
               {transformTab === 'adjToAdverb' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-5">
                     <thead><tr><th className="col-no">#</th><th>规则</th><th>形容词（点击发音）</th><th>副词</th><th>中文</th></tr></thead>
                     <tbody>
                       {adjToAdverbRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
@@ -10743,7 +10743,7 @@ function App() {
               {/* 比较级最高级 */}
               {transformTab === 'comparative' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-6">
                     <thead><tr><th className="col-no">#</th><th>规则</th><th>原级（点击发音）</th><th>比较级</th><th>最高级</th><th>中文</th></tr></thead>
                     <tbody>
                       {comparativeRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
@@ -10764,7 +10764,7 @@ function App() {
               {/* 过去式过去分词 */}
               {transformTab === 'pastTense' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-6">
                     <thead><tr><th className="col-no">#</th><th>规则</th><th>动词原形（点击发音）</th><th>过去式</th><th>过去分词</th><th>中文</th></tr></thead>
                     <tbody>
                       {pastTenseRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
@@ -10785,7 +10785,7 @@ function App() {
               {/* 现在分词 */}
               {transformTab === 'presentParticiple' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-5">
                     <thead><tr><th className="col-no">#</th><th>规则</th><th>动词（点击发音）</th><th>现在分词</th><th>中文</th></tr></thead>
                     <tbody>
                       {presentParticipleRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
@@ -10805,7 +10805,7 @@ function App() {
               {/* 名词复数 */}
               {transformTab === 'nounPlural' && (
                 <div className="ext2-table-wrap">
-                  <table className="ext2-table">
+                  <table className="ext2-table cols-5">
                     <thead><tr><th className="col-no">#</th><th>规则</th><th>单数（点击发音）</th><th>复数</th><th>中文</th></tr></thead>
                     <tbody>
                       {nounPluralRules.flatMap(ruleData => ruleData.examples.map((ex, j) => (
@@ -10826,7 +10826,7 @@ function App() {
               {transformTab === 'irregular' && (
                 Object.entries(irregularVerbs).map(([type, verbs]) => (
                   <div className="ext2-table-wrap" key={type}>
-                    <table className="ext2-table">
+                    <table className="ext2-table cols-5">
                       <caption>{type} <span style={{ color: 'var(--text-tertiary)', fontWeight: 400, fontSize: 12 }}>· 共 {verbs.length} 个</span></caption>
                       <thead><tr><th className="col-no">#</th><th>原形（点击发音）</th><th>过去式</th><th>过去分词</th><th>中文</th></tr></thead>
                       <tbody>
