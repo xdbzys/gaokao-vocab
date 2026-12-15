@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.7.3';
+const APP_VERSION = '3.7.4';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 369;
+const APP_VERSION_CODE = 370;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -1288,6 +1288,30 @@ function posFromMeaning(meaningFull) {
   else if (p === 'ad') p = 'adv.';
   else p = p + '.';
   return p;
+}
+
+/* v3.7.4：让"中文释义显示处"带上该中文对应的词性。
+   此前 cleanMeaning/sanitizeCore 把词性前缀剥掉，词库列表/错词本/搜索/复习/
+   听读/详情等约20处中文释义都是纯中文，用户看不到词性。这里统一取词性并拼接。
+   词性口径与答题页 quizPos 完全一致（同源优先：核心义→CORE_POS_TABLE、
+   生义→FAM_POS_TABLE，再从释义扫描，最后回退词条整体 pos），保证同一词在各处
+   显示的词性一致，不出现"题干 n. / 列表无词性 / 详情 v."的割裂。 */
+function cnPos(term, itemPos, meaningFull, scope) {
+  var key = String(term || '').toLowerCase().trim();
+  var pos = '';
+  if (scope === 'familiar') pos = FAM_POS_TABLE[key] || '';
+  else pos = CORE_POS_TABLE[key] || '';   // highfreq 及默认口径
+  var full = String(meaningFull || itemPos || '');
+  if (!pos) pos = posFromMeaning(full);
+  if (!pos) pos = primaryPos(itemPos);
+  return pos;
+}
+/* 返回"词性 + 中文"的显示串。pos 为空时原样返回中文，绝不显示"待标注"等占位。 */
+function cnWithPos(term, cnText, itemPos, meaningFull, scope) {
+  var body = String(cnText || '');
+  if (!body) return '';
+  var pos = cnPos(term, itemPos, meaningFull, scope);
+  return pos ? (pos + ' ' + body) : body;
 }
 // 高考义项精简：仅保留可判定为「核心义 / 熟词生义」的义项。
 // 若该词根本没有核心/生义数据（如用户导入词），则保留原义项，绝不臆断删除。
@@ -5380,10 +5404,15 @@ function ToggleSwitch(props) {
 // 片段之间用 10px 间距，换行时也能自然断开。
 function Meanings(props) {
   var text = String(props.text || '');
-  if (text.indexOf('；') < 0) return <span className={props.className || ''}>{text}</span>;
+  /* v3.7.4：长释义显示处（听读/复习/详情）也带词性徽标，词性同源 cnPos。 */
+  var leadPos = '';
+  if (props.term) leadPos = cnPos(props.term, props.pos, props.full || props.text, props.scope);
+  var posNode = leadPos ? <span className="cnPosInline" style={{ color: posColor(leadPos) }}>{leadPos} </span> : null;
+  if (text.indexOf('；') < 0) return <span className={props.className || ''}>{posNode}{text}</span>;
   var parts = text.split('；').filter(function (s) { return String(s).trim(); });
   return (
     <span className={'mnList' + (props.className ? ' ' + props.className : '')}>
+      {posNode}
       {parts.map(function (p, i) {
         return (
           <span className="mnItem" key={i}>
@@ -5391,6 +5420,20 @@ function Meanings(props) {
           </span>
         );
       })}
+    </span>
+  );
+}
+
+/* v3.7.4：中文短释义统一显示组件——词性徽标 + 中文。
+   用于词库列表、错词本、搜索结果、复习分组等所有"中文释义"位置。 */
+function CnText(props) {
+  var item = props.item || {};
+  var cn = props.text || getShortMeaning(item.meaning || item.meaningFull || '');
+  var pos = props.pos || cnPos(item.term || props.term, item.pos, item.meaningFull || item.meaning, props.scope);
+  return (
+    <span className={'cnText' + (props.className ? ' ' + props.className : '')}>
+      {pos ? <span className="cnPosInline" style={{ color: posColor(pos) }}>{pos} </span> : null}
+      <span>{cn}</span>
     </span>
   );
 }
@@ -5410,9 +5453,13 @@ function MeaningFreqList(props) {
     <span className={'mfList' + (props.className ? ' ' + props.className : '')}>
       {senses.map(function (sense, i) {
         var cls = senseClass(term, sense);
+        /* v3.7.4：每条中文义项带自己的词性——先从完整释义按该义项文本定位词性，
+           取不到再用同源 cnPos 兜底，确保"该中文是什么词性"在详情页逐条可见。 */
+        var sPos = posOfSense(text, sense) || cnPos(term, props.pos, text, props.scope);
         return (
           <span className={'mfItem mf-' + cls} key={i}>
             <span className="mfTop">
+              {sPos ? <span className="cnPosInline" style={{ color: posColor(sPos) }}>{sPos} </span> : null}
               <span className="mfText">{sense}</span>
               <span className={'mfTag mfTag-' + cls}>{label[cls]}</span>
             </span>
@@ -9320,9 +9367,8 @@ function App() {
                                 {/* v3.6.0：每个选项都标注「英文单词 + 中文释义」，不再因模式或映射缺失而漏掉英文 */}
                                 <span style={{ fontSize: 13, opacity: 0.8 }}>
                                   {practiceMode === 'cn-to-en'
-                                    ? (w ? `— ${w.term}${w.meaning ? '（' + getShortMeaning(w.meaning) + '）' : ''}` : '')
-                                    : (w ? `— ${w.term}` : '')}
-                                  {w && w.pos ? <small style={{ opacity: 0.7 }}>（{w.pos}）</small> : null}
+                                    ? (w ? `— ${w.term}${w.meaning ? '（' + cnWithPos(w.term, getShortMeaning(w.meaning), w.pos, w.meaningFull || w.meaning) + '）' : ''}` : '')
+                                    : (w ? `— ${w.term}${w.meaning ? '（' + cnWithPos(w.term, getShortMeaning(w.meaning), w.pos, w.meaningFull || w.meaning) + '）' : ''}` : '')}
                                 </span>
                                 {w && <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--primary)', fontWeight: 600, whiteSpace: 'nowrap' }}>考点 ›</span>}
                               </div>
@@ -9383,7 +9429,7 @@ function App() {
                             {enrichment.derivatives.map((d, i) => {
                               const derivWord = d.split(' ')[0];
                               const derivItem = allWords.find(w => w.term.toLowerCase() === derivWord.toLowerCase());
-                              const derivExtra = derivItem ? getShortMeaning(derivItem.meaning) : extraWordInfo(derivWord);
+                              const derivExtra = derivItem ? cnWithPos(derivWord, getShortMeaning(derivItem.meaning), derivItem.pos, derivItem.meaningFull || derivItem.meaning) : extraWordInfo(derivWord);
                               return <span key={i} style={{ display: 'inline-block', background: derivItem ? 'var(--primary-light)' : 'var(--border-light)', borderRadius: 8, padding: '2px 8px', fontSize: 13, cursor: 'pointer' }} onClick={() => { if (derivItem) { openDetailItem(derivItem); if (settings.navAutoSpeak !== false) speak(derivWord, settings.speakRate); } else { speak(derivWord, settings.speakRate); } }}>{d}{derivExtra && <span style={{ opacity: 0.75, fontSize: 12 }}>（{derivExtra}）</span>}</span>;
                             })}
                           </div>
@@ -9437,7 +9483,7 @@ function App() {
                                   onClick={() => { if (inBank) openDetailItem(item); }}>
                                   {item.term} <small style={{ opacity: 0.7 }}>{item.pos}</small>
                                   {inTotal && <small className="totalBookBadge">总汇词库</small>}
-                                  {!inBank && !inTotal && item.meaning && <small style={{ opacity: 0.75 }}>（{getShortMeaning(item.meaning) || item.meaning}）</small>}
+                                  {!inBank && !inTotal && item.meaning && <small style={{ opacity: 0.75 }}>（<CnText item={item} />）</small>}
                                 </span>
                                 );
                               })}
@@ -9581,7 +9627,7 @@ function App() {
                       {listenCurrent.phonetic ? <span className="listenPhonetic">{listenCurrent.phonetic}</span> : null}
                       {listenCurrent.pos ? <span className="listenPosTag">{listenCurrent.pos}</span> : null}
                     </div>
-                    <div className="listenMeaning"><Meanings text={listenCurrent.meaning} /></div>
+                    <div className="listenMeaning"><Meanings text={listenCurrent.meaning} term={listenCurrent.term} pos={listenCurrent.pos} full={listenCurrent.meaningFull || listenCurrent.meaning} /></div>
                   </React.Fragment>
                 ) : (
                   <div className="listenEmpty">
@@ -9839,7 +9885,7 @@ function App() {
                     >
                       <span className="listenPLIdx">{i2 + 1}</span>
                       <span className="listenPLTerm">{it.term}</span>
-                      <span className="listenPLMeaning"><Meanings text={it.meaning} /></span>
+                      <span className="listenPLMeaning"><Meanings text={it.meaning} term={it.term} pos={it.pos} full={it.meaningFull || it.meaning} /></span>
                       {on && listenPlaying && !listenPaused ? <span className="listenPLWave"><i /><i /><i /></span> : null}
                     </button>
                   );
@@ -9887,7 +9933,7 @@ function App() {
                       {item.phonetic && <span className="phoneticSmall">{item.phonetic}</span>}
                       {item.pos && <span className="posTag" style={{ color: posColor(item.pos), background: posColor(item.pos) + '18' }}>{item.pos}</span>}
                     </div>
-                    <p>{getShortMeaning(item.meaning)}</p>
+                    <p><CnText item={item} /></p>
                     <small>
                       {item.sourceBooks && item.sourceBooks.length > 0
                         ? `词库：${item.sourceBooks.join('、')}`
@@ -10043,7 +10089,7 @@ function App() {
                     <span className="freqTag" style={{ color: freqColor(item.frequency), borderColor: freqColor(item.frequency) }}>{item.frequency}</span>
                     {examFreqReady && <ExamFreqTag term={item.term} compact />}
                   </div>
-                  <p>{getShortMeaning(item.meaning)}</p>
+                  <p><CnText item={item} /></p>
                   {searchDebounced.trim() && getPointSnippet(item.term, searchDebounced.trim(), 46) && (
                     <p className="pointSnippet">考点 · {getPointSnippet(item.term, searchDebounced.trim(), 46)}</p>
                   )}
@@ -10134,7 +10180,7 @@ function App() {
                               {item.pos && <span className="posTag" style={{ color: posColor(item.pos), background: posColor(item.pos) + '18' }}>{item.pos}</span>}
                               {progress[termKey(item.term)] === 'mastered' && <span className="masteredTag">已掌握</span>}
                             </div>
-                            <p>{getShortMeaning(item.meaning)}</p>
+                            <p><CnText item={item} /></p>
                           </div>
                           <div className="listActions" onClick={e => e.stopPropagation()}>
                             <button className="smallBtn" onClick={() => speak(item.term, settings.speakRate)}><Icon name="speaker" /></button>
@@ -10168,8 +10214,8 @@ function App() {
                       )}
                       {(reviewShowBack || reviewSelected) && (
                         <div className="answerBox">
-                          <h3>{reviewItem.term} &middot; <Meanings text={reviewItem.meaning} /></h3>
-                          {reviewItem.pos && <p className="muted">{reviewItem.pos} &middot; {reviewItem.source || ''}</p>}
+                          <h3>{reviewItem.term} &middot; <Meanings text={reviewItem.meaning} term={reviewItem.term} pos={reviewItem.pos} full={reviewItem.meaningFull || reviewItem.meaning} /></h3>
+                          {reviewItem.source && <p className="muted">{reviewItem.source}</p>}
                           {(() => {
                             const mp = getMergedPoints(reviewItem); // v2.56.0 跨词库考点整合
                             return (mp.corePoints || []).length > 0 ? (
@@ -10382,7 +10428,7 @@ function App() {
                             <div className="cell-words">
                               {(affixMatchWords[name] || []).length > 0 ? (
                                 (affixMatchWords[name] || []).map(w => (
-                                  <span key={w.id} onClick={() => speakOrNavigate(w.term)} style={{ marginRight: 12 }}>{w.term}{getShortMeaning(w.meaning) ? '（' + getShortMeaning(w.meaning) + '）' : ''}</span>
+                                  <span key={w.id} onClick={() => speakOrNavigate(w.term)} style={{ marginRight: 12 }}>{w.term}{getShortMeaning(w.meaning) ? '（' + cnWithPos(w.term, getShortMeaning(w.meaning), w.pos, w.meaningFull || w.meaning) + '）' : ''}</span>
                                 ))
                               ) : <span className="col-sub">词库中暂无含该词根词缀的单词</span>}
                             </div>
@@ -10421,7 +10467,7 @@ function App() {
                       );
                     })}
                   </h2>
-                  <p className="compareMeaning"><Meanings text={compareCurrent.meaning} /></p>
+                  <p className="compareMeaning"><Meanings text={compareCurrent.meaning} term={compareCurrent.term} pos={compareCurrent.pos} full={compareCurrent.meaningFull || compareCurrent.meaning} /></p>
                   <div className="points">
                     {compareCurrent.allPoints.map(p => <p key={p}>• {p}</p>)}
                   </div>
@@ -11876,7 +11922,7 @@ function App() {
                           <div className="detailTagWrap">
                             {g.words.slice(0, 12).map((w, i) => {
                               const hit = allWords.find(x => x.term.toLowerCase() === w.toLowerCase());
-                              let meaning = hit ? (getShortMeaning(hit.meaning) || '') : '';
+                              let meaning = hit ? (cnWithPos(hit.term, getShortMeaning(hit.meaning), hit.pos, hit.meaningFull || hit.meaning) || '') : '';
                               // 词库释义里可能带「贬义（消极态度）——」等元标签前缀，展示时只保留释义本身
                               const dash = meaning.indexOf('——');
                               if (dash >= 0) meaning = meaning.slice(dash + 2).trim();
@@ -11912,7 +11958,7 @@ function App() {
                               onClick={() => { if (inBank) openDetailItem(item); }}>
                               {item.term} <small>{item.pos}</small>
                               {inTotal && <small className="totalBookBadge">总汇词库</small>}
-                              {!inBank && !inTotal && item.meaning && <small style={{ opacity: 0.8 }}>（{getShortMeaning(item.meaning) || item.meaning}）</small>}
+                              {!inBank && !inTotal && item.meaning && <small style={{ opacity: 0.8 }}>（<CnText item={item} />）</small>}
                             </button>
                           );
                         })}
