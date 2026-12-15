@@ -1,11 +1,11 @@
 {
-  "version": "3.7.3",
-  "versionCode": 371,
+  "version": "3.7.4",
+  "versionCode": 372,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4747635,
-  "apkSha256": "3dfb6ea26eca1568e9ac543f04035f2b69d2e6183806cf757d8d0bedf81a34dc",
-  "changelog": "【v3.7.3】扩展页显示错乱根治 · 全版本美化\n· 修复 · 扩展页英文逐字母折断：The Spring Festival 曾被拆成 the Sprin-g Festiv-al，现改为按完整单词换行\n· 修复 · 数字日期/词根词缀表格长单词被拆：January→Janua-ry、disappear→disappe"
+  "apkSize": 4748393,
+  "apkSha256": "6274478662ac6cb8e468b0b629e80061c21e4dbb5e97f8681d2a48b6982e694f",
+  "changelog": "【v3.7.4】中文释义全面标注词性\n· 修复 · 词库列表/错词本/搜索/复习/听读/详情等所有中文释义显示处补上对应词性（如 v. 遗弃、n. 能力），不再只有纯中文\n· 修复 · 词性与答题页同源：核心义/熟词生义各取对应词性，同一词在各页面显示一致\n· 修复 · 详情页每条中文义项逐条标注词性，导入词/生僻词从"
 }
