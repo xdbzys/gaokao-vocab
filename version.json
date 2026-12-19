@@ -1,11 +1,11 @@
 {
-  "version": "3.7.4",
-  "versionCode": 372,
+  "version": "3.8.0",
+  "versionCode": 381,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4748393,
-  "apkSha256": "6274478662ac6cb8e468b0b629e80061c21e4dbb5e97f8681d2a48b6982e694f",
-  "changelog": "【v3.7.4】中文释义全面标注词性\n· 修复 · 词库列表/错词本/搜索/复习/听读/详情等所有中文释义显示处补上对应词性（如 v. 遗弃、n. 能力），不再只有纯中文\n· 修复 · 词性与答题页同源：核心义/熟词生义各取对应词性，同一词在各页面显示一致\n· 修复 · 详情页每条中文义项逐条标注词性，导入词/生僻词从"
+  "apkSize": 4756221,
+  "apkSha256": "ffc85f51d1aab1bcb5d3bf2abe0226a5efe61f38c3bcb3f304a301fc66655e51",
+  "changelog": "【v3.8.0】提醒 · 桌面小组件 · 每日目标\n· 新增 · 每日定时提醒背单词：设置里开启并选时间，到点推送系统通知（可测试、可关闭），开机后自动恢复\n· 新增 · 桌面小组件：添加「背单词进度」小组件，桌面直接看今日已背/目标、完成率与连续天数，点击直达应用\n· 新增 · 每日背单词数改为档位快捷选择（10/2"
 }
