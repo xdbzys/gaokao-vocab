@@ -1,11 +1,11 @@
 {
   "version": "3.8.0",
-  "versionCode": 380,
+  "versionCode": 381,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
-  "changelog": "【v3.8.0】提醒 · 桌面小组件 · 每日目标\n· 新增 · 每日定时提醒背单词：设置里开启并选时间，到点推送系统通知（可测试、可关闭），开机后自动恢复\n· 新增 · 桌面小组件：添加「背单词进度」小组件，桌面直接看今日已背/目标、完成率与连续天数，点击直达应用\n· 新增 · 每日背单词数改为档位快捷选择（10/20/30/50/100/200）并保留自定义 1–1000\n· 优化 · 进度/目标/连续天数实时同步到通知与小组件，数据一致"
+  "apkSize": 4756221,
+  "apkSha256": "ffc85f51d1aab1bcb5d3bf2abe0226a5efe61f38c3bcb3f304a301fc66655e51",
+  "changelog": "【v3.8.0】提醒 · 桌面小组件 · 每日目标\n· 新增 · 每日定时提醒背单词：设置里开启并选时间，到点推送系统通知（可测试、可关闭），开机后自动恢复\n· 新增 · 桌面小组件：添加「背单词进度」小组件，桌面直接看今日已背/目标、完成率与连续天数，点击直达应用\n· 新增 · 每日背单词数改为档位快捷选择（10/2"
 }
