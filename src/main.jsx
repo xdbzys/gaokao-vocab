@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.7.4';
+const APP_VERSION = '3.8.0';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 370;
+const APP_VERSION_CODE = 380;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -2403,6 +2403,10 @@ function loadSettings() {
     if (savedMode && !saved.mode) saved.mode = savedMode;
     const merged = {
       dailyGoal: 50,
+      // v3.8.0：每日背单词提醒（仅原生 App 生效，网页端设置但无原生桥接）
+      remindEnabled: false,
+      remindHour: 20,
+      remindMinute: 0,
       speakRate: 0.78,
       mode: 'en-to-cn',
       difficulty: 'easy',
@@ -2446,7 +2450,7 @@ function loadSettings() {
     return merged;
   } catch {
     const savedMode = localStorage.getItem(MODE_KEY);
-    return { dailyGoal: 50, speakRate: 0.78, mode: savedMode || 'en-to-cn', difficulty: 'easy', detailMode: 'brief', shuffleMode: false, autoJump: false, autoJumpDelay: 1500, showAnnouncement: true, autoSpeak: true, autoMaster: false, navAutoSpeak: true, volumeKeyNav: false, eyeCare: false, ebbinghaus: false, soundEnabled: false, soundCorrect: 'c1', soundWrong: 'w1', answerFullPoints: false, freqFirst: false, meaningScope: 'highfreq', passageWay: 'choice', netEnrich: true };
+    return { dailyGoal: 50, remindEnabled: false, remindHour: 20, remindMinute: 0, speakRate: 0.78, mode: savedMode || 'en-to-cn', difficulty: 'easy', detailMode: 'brief', shuffleMode: false, autoJump: false, autoJumpDelay: 1500, showAnnouncement: true, autoSpeak: true, autoMaster: false, navAutoSpeak: true, volumeKeyNav: false, eyeCare: false, ebbinghaus: false, soundEnabled: false, soundCorrect: 'c1', soundWrong: 'w1', answerFullPoints: false, freqFirst: false, meaningScope: 'highfreq', passageWay: 'choice', netEnrich: true };
   }
 }
 
@@ -7533,6 +7537,35 @@ function App() {
   const streakDays = getStreakDays(studyLog);
   const totalStudyDays = getStudyDays(studyLog);
 
+  /* v3.8.0：把今日进度/目标/连续天数同步给原生，供通知提醒与桌面小组件读取。
+     小组件运行在独立进程，读不到 WebView 的 localStorage，必须由桥接同步一份。
+     仅在原生 App（window.NativeStudy 存在）时执行；网页端静默跳过。 */
+  useEffect(function () {
+    try {
+      if (isNativeApp && window.NativeStudy && typeof window.NativeStudy.syncStudy === 'function') {
+        window.NativeStudy.syncStudy(todayCount, Math.max(1, settings.dailyGoal | 0), streakDays, todayKey);
+      }
+    } catch (e) {}
+  }, [todayCount, streakDays, settings.dailyGoal, todayKey]);
+
+  /* v3.8.0：初始化提醒开关/时间——以原生保存值为准（原生闹钟在 App 被杀后仍保留），
+     首次安装或原生无值时回落前端设置并下发一次，保证两端一致。 */
+  useEffect(function () {
+    if (!isNativeApp || !window.NativeStudy) return;
+    try {
+      if (typeof window.NativeStudy.reminderEnabled === 'function') {
+        const en = !!window.NativeStudy.reminderEnabled();
+        const hr = typeof window.NativeStudy.reminderHour === 'function' ? window.NativeStudy.reminderHour() : settings.remindHour;
+        const mi = typeof window.NativeStudy.reminderMinute === 'function' ? window.NativeStudy.reminderMinute() : settings.remindMinute;
+        if (en !== !!settings.remindEnabled || hr !== settings.remindHour || mi !== settings.remindMinute) {
+          setSettings(function (s) { return { ...s, remindEnabled: en, remindHour: hr, remindMinute: mi }; });
+        }
+      }
+    } catch (e) {}
+    // 只在首次挂载时读一次原生值，避免与用户操作互相覆盖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function updateBooks(next) { setBooks(next); saveCustomBooks(next); }
 
   function switchStudyBook(id) {
@@ -9015,10 +9048,66 @@ function App() {
 
             <ToggleSwitch label="自动发音" desc="背诵新词与页面跳转时自动朗读" value={settings.autoSpeak !== false} onChange={v => { setSettings(s => ({ ...s, navAutoSpeak: v, autoSpeak: v })); saveSettings({ ...settings, navAutoSpeak: v, autoSpeak: v }); }} />
 
-            <label>每日目标
-              <input type="number" value={settings.dailyGoal} min={1} max={500}
-                onChange={e => { const v = Number(e.target.value) || 50; setSettings(s => ({ ...s, dailyGoal: v })); saveSettings({ ...settings, dailyGoal: v }); }} />
-            </label>
+            {/* v3.8.0：每日背单词数改为档位快捷选择，避免手输；保留自定义输入 */}
+            <div className="settingsGroupInner">
+              <div className="settingsRowTitle">每日背单词数</div>
+              <div className="dailyGoalChips">
+                {[10, 20, 30, 50, 100, 200].map(function (n) {
+                  const on = (settings.dailyGoal | 0) === n;
+                  return (
+                    <button type="button" key={n}
+                      className={'dailyGoalChip' + (on ? ' on' : '')}
+                      onClick={function () {
+                        setSettings(s => ({ ...s, dailyGoal: n }));
+                        saveSettings({ ...settings, dailyGoal: n });
+                      }}>{n}</button>
+                  );
+                })}
+              </div>
+              <label className="dailyGoalCustom">自定义（1–1000）
+                <input type="number" value={settings.dailyGoal} min={1} max={1000}
+                  onChange={e => { const v = Math.max(1, Math.min(1000, Number(e.target.value) || 50)); setSettings(s => ({ ...s, dailyGoal: v })); saveSettings({ ...settings, dailyGoal: v }); }} />
+              </label>
+            </div>
+
+            {/* v3.8.0：背单词定时提醒（仅原生 App 有系统通知能力；网页端保留设置但不下发） */}
+            <div className="settingsGroupInner">
+              <div className="settingsRowTitle">背单词提醒</div>
+              <ToggleSwitch label="每日定时提醒" desc="到点发通知提醒背单词（需允许通知权限）"
+                value={!!settings.remindEnabled}
+                onChange={function (v) {
+                  setSettings(s => ({ ...s, remindEnabled: v }));
+                  saveSettings({ ...settings, remindEnabled: v });
+                  if (isNativeApp && window.NativeStudy && window.NativeStudy.setReminder) {
+                    try { window.NativeStudy.setReminder(v, settings.remindHour | 0, settings.remindMinute | 0); } catch (e) {}
+                  }
+                }} />
+              {!!settings.remindEnabled && (
+                <label className="remindTimeRow">提醒时间
+                  <input type="time" value={String(settings.remindHour | 0).padStart(2, '0') + ':' + String(settings.remindMinute | 0).padStart(2, '0')}
+                    onChange={function (e) {
+                      const parts = String(e.target.value || '20:00').split(':');
+                      const h = Math.max(0, Math.min(23, Number(parts[0]) || 0));
+                      const m = Math.max(0, Math.min(59, Number(parts[1]) || 0));
+                      setSettings(s => ({ ...s, remindHour: h, remindMinute: m }));
+                      saveSettings({ ...settings, remindHour: h, remindMinute: m });
+                      if (isNativeApp && window.NativeStudy && window.NativeStudy.setReminder) {
+                        try { window.NativeStudy.setReminder(true, h, m); } catch (e) {}
+                      }
+                    }} />
+                </label>
+              )}
+              {!!settings.remindEnabled && (
+                <button type="button" className="smallBtn" onClick={function () {
+                  if (isNativeApp && window.NativeStudy && window.NativeStudy.testReminder) {
+                    try { window.NativeStudy.testReminder(); appTip('已发送一条测试通知，请到通知栏查看。', '背单词提醒'); }
+                    catch (e) { appTip('测试通知发送失败，请检查通知权限。', '背单词提醒'); }
+                  } else {
+                    appTip('网页版无系统通知，提醒仅在安装的软件版生效。', '背单词提醒');
+                  }
+                }}>测试提醒</button>
+              )}
+            </div>
             <label>发音语速（左右滑动调节）
               <WheelPicker
                 values={WHEEL_SPEAK_RATE}

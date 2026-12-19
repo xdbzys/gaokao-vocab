@@ -61,6 +61,35 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- v3.8.0 桌面小组件：显示今日背诵进度 / 连续天数 / 提醒入口 -->
+        <receiver
+            android:name=".StudyWidget"
+            android:exported="true"
+            android:label="背单词进度">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.gaokao.vocab.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_study_info" />
+        </receiver>
+
+        <!-- v3.8.0 背单词定时提醒：到点发通知 -->
+        <receiver
+            android:name=".StudyReminder$ReminderReceiver"
+            android:exported="false" />
+
+        <!-- v3.8.0 开机自启：设备重启后按保存时间恢复每日提醒 -->
+        <receiver
+            android:name=".StudyReminder$BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
@@ -70,6 +99,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- v3.8.0 背单词提醒：设备重启后恢复每日定时闹钟 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- v3.8.0 精确闹钟：到点准时提醒 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- v2.77.0：中文语音云端优先，断网时要立刻改用离线包，需要读取网络状态 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
