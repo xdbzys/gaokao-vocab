@@ -1903,115 +1903,67 @@ textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
   white-space: nowrap;
 }
 
-/* ===== 底部Tab栏（v3.8.1：弹性伸缩标签 + 动态反馈） ===== */
+/* ===== 底部Tab栏（v3.8.2：M3 Expressive 贴边底座 + 伸缩标签 + 滑动胶囊） ===== */
 .tabbar {
   position: fixed;
-  left: 50%;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: min(520px, calc(100vw - 16px));
-  padding: 6px;
-  border: 1px solid rgba(59, 130, 246, 0.14);
-  border-radius: 24px;
-  background: rgba(240, 247, 255, 0.985);
-  box-shadow: 0 -4px 24px rgba(59, 130, 246, 0.10), 0 10px 34px rgba(0,0,0,0.08);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  align-items: stretch;
+  justify-content: space-between;
+  width: 100%;
+  height: calc(62px + env(safe-area-inset-bottom));
+  padding: 5px 2px calc(5px + env(safe-area-inset-bottom));
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 12px rgba(17, 24, 39, 0.035);
+  overflow: hidden;
 }
+
+/* 滑动胶囊指示器：随标签长度伸缩，spring 滑动到选中项 */
+.tabIndicator {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  height: 46px;
+  border-radius: 15px;
+  background: rgba(59, 130, 246, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.44s cubic-bezier(0.34, 1.38, 0.64, 1),
+              width 0.44s cubic-bezier(0.34, 1.38, 0.64, 1),
+              background 0.25s ease;
+}
+.tabIndicator.ready { opacity: 1; }
 
 .tabbar button {
   position: relative;
-  flex: 0 0 auto;
-  display: inline-flex;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0;
-  min-width: 40px;
-  height: 44px;
-  padding: 0 9px;
+  gap: 3px;
+  padding: 2px 0;
   background: transparent;
   color: var(--text-tertiary);
   border: 0;
-  border-radius: 18px;
-  font-size: 11px;
+  border-radius: 16px;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: flex-grow 0.44s cubic-bezier(0.34, 1.56, 0.64, 1),
-              padding 0.44s cubic-bezier(0.34, 1.56, 0.64, 1),
-              min-width 0.44s cubic-bezier(0.34, 1.56, 0.64, 1),
-              gap 0.34s ease,
-              background 0.28s ease,
-              color 0.28s ease,
-              box-shadow 0.32s ease,
-              transform 0.16s ease;
+  transition: color 0.24s ease, transform 0.14s ease;
 }
 
-.tabbar button:hover:not(.active) {
-  color: var(--primary-dark);
-  background: rgba(59, 130, 246, 0.08);
-  transform: translateY(-1px);
-}
+.tabbar button:hover:not(.active) { color: var(--text-secondary); }
+.tabbar button:active { transform: scale(0.94); }
 
-.tabbar button:active { transform: scale(0.92); }
-
-/* 选中项弹性伸展成胶囊，图标与文字同步展开 */
-.tabbar button.active {
-  flex: 1 1 auto;
-  min-width: 92px;
-  max-width: 138px;
-  padding: 0 13px;
-  gap: 7px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-  color: #fff;
-  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.38), inset 0 1px 0 rgba(255,255,255,0.28);
-}
-
-.tabbar button.active::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  width: 18px;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.78);
-  transform: translateX(-50%) scaleX(0);
-  animation: tabPillDot 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards;
-}
-@keyframes tabPillDot {
-  from { transform: translateX(-50%) scaleX(0); opacity: 0; }
-  to   { transform: translateX(-50%) scaleX(1); opacity: 1; }
-}
-
-/* 点击脉冲：高光扫过 + 图标弹跳 */
-.tabbar button.tabPulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,0.44) 50%, transparent 80%);
-  transform: translateX(-110%);
-  animation: tabSheen 0.42s ease-out forwards;
-  pointer-events: none;
-}
-@keyframes tabSheen {
-  from { transform: translateX(-110%); opacity: 0.9; }
-  to   { transform: translateX(110%); opacity: 0; }
-}
-.tabbar button.tabPulse .tabIcon {
-  animation: tabIconPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes tabIconPop {
-  0%   { transform: scale(1); }
-  45%  { transform: scale(1.32) translateY(-2px); }
-  100% { transform: scale(1.14); }
-}
+.tabbar button.active { color: var(--primary-dark); }
 
 .tabIcon {
   width: 22px;
@@ -2023,51 +1975,100 @@ textarea { min-height: 160px; resize: vertical; line-height: 1.6; }
   justify-content: center;
   transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.tabbar button.active .tabIcon { transform: scale(1.14); }
+.tabIcon svg { width: 22px; height: 22px; transition: stroke-width 0.25s ease; }
+.tabbar button.active .tabIcon {
+  transform: translateY(-1px) scale(1.06);
+}
+.tabbar button.active .tabIcon svg { stroke-width: 2.5; }
 
-/* 伸缩标签：未选中收起为 0 宽，选中时滑入展开 */
+/* 点击上跳：M3 / goodui 图标 hop 反馈 */
+.tabbar button.tabPulse .tabIcon {
+  animation: tabHop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes tabHop {
+  0%   { transform: translateY(0) scale(1); }
+  45%  { transform: translateY(-4px) scale(1.18); }
+  100% { transform: translateY(-1px) scale(1.06); }
+}
+
+/* 标签常显；选中时弹性放大（伸缩标签） */
 .tabLabel {
   display: inline-block;
-  flex: 0 0 auto;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  transform: translateX(-6px) scale(0.9);
-  transition: max-width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.22s ease,
-              transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0;
+  transform-origin: center center;
+  transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+              font-weight 0.2s ease,
+              color 0.24s ease;
 }
 .tabbar button.active .tabLabel {
-  max-width: 56px;
-  opacity: 1;
-  transform: translateX(0) scale(1);
-  transition-delay: 0.05s;
+  font-weight: 700;
+  transform: scale(1.1);
 }
 
-body.eye-care .tabbar {
-  background: rgba(238, 245, 236, 0.985);
-  border-color: rgba(44, 92, 59, 0.16);
+/* M3 state layer：点击涟漪 */
+.tabbar button.tabPulse::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0;
+  animation: tabRipple 0.46s ease-out forwards;
+  pointer-events: none;
 }
-body.eye-care .tabbar button.active {
-  background: linear-gradient(135deg, #2c5c3b, #3d7a50);
-  box-shadow: 0 4px 16px rgba(44, 92, 59, 0.32);
+@keyframes tabRipple {
+  0%   { transform: scale(0.15); opacity: 0.16; }
+  100% { transform: scale(1.25); opacity: 0; }
 }
+
+/* 错词数量徽标：弹入，带白色描边 */
+.tabBadge {
+  position: absolute;
+  top: 3px;
+  left: calc(50% + 9px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--danger);
+  border: 1.5px solid var(--bg-card);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(239, 68, 68, 0.3);
+  animation: tabBadgePop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
+@keyframes tabBadgePop {
+  from { transform: scale(0.3); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+body.eye-care .tabIndicator { background: rgba(44, 92, 59, 0.14); }
+body.eye-care .tabbar button.active { color: #2c5c3b; }
+body.eye-care .tabbar button.tabPulse::after { background: #2c5c3b; }
 @media (prefers-reduced-motion: reduce) {
-  .tabbar button, .tabbar .tabIcon, .tabbar .tabLabel { transition-duration: 0.01ms !important; }
-  .tabbar button.tabPulse::after, .tabbar button.tabPulse .tabIcon, .tabbar button.active::before { animation: none !important; }
+  .tabbar button, .tabbar .tabIcon, .tabbar .tabLabel, .tabIndicator { transition-duration: 0.01ms !important; }
+  .tabbar button.tabPulse::after, .tabbar button.tabPulse .tabIcon, .tabBadge { animation: none !important; }
 }
 
 /* ===== 响应式 ===== */
 @media (max-width: 480px) {
   .app { padding-left: 10px; padding-right: 10px; }
   h2 { font-size: 24px; }
-  .tabbar { border-radius: 20px; width: min(100vw - 8px); }
-  .tabbar button { min-width: 34px; height: 42px; padding: 0 6px; }
-  .tabbar button.active { min-width: 84px; max-width: 116px; padding: 0 10px; gap: 5px; }
-  .tabLabel { font-size: 10px; }
+  .tabbar { height: calc(58px + env(safe-area-inset-bottom)); }
+  .tabIndicator { top: 7px; height: 44px; }
+  .tabbar button { gap: 2px; }
+  .tabLabel { font-size: 9.5px; }
   .importBtnRow { grid-template-columns: 1fr 1fr; }
   .card { padding: 14px; }
   .questionArea h2 { font-size: 30px; }
@@ -2077,10 +2078,11 @@ body.eye-care .tabbar button.active {
   .app { padding-left: 8px; padding-right: 8px; }
   h2 { font-size: 22px; }
   .compareTitle { font-size: 22px; }
-  .tabbar { gap: 3px; padding: 4px; }
-  .tabbar button { min-width: 31px; height: 40px; padding: 0 4px; border-radius: 15px; }
-  .tabbar button.active { min-width: 78px; max-width: 104px; padding: 0 8px; }
+  .tabbar { padding-left: 0; padding-right: 0; }
+  .tabbar button { gap: 2px; }
   .tabIcon { width: 20px; height: 20px; flex-basis: 20px; }
+  .tabIcon svg { width: 20px; height: 20px; }
+  .tabLabel { font-size: 9px; }
 }
 
 /* ===== 翻译笔等窄长屏适配（宽度≤360px） ===== */
@@ -2096,18 +2098,13 @@ body.eye-care .tabbar button.active {
   .learnTop { gap: 6px; margin-bottom: 10px; }
   .multiBookBtn { padding: 9px 10px; font-size: 13px; border-radius: 12px; }
   button { padding: 9px 11px; font-size: 13px; border-radius: 12px; }
-  .tabbar {
-    width: calc(100vw - 6px);
-    padding: 4px 3px;
-    gap: 2px;
-    border-radius: 18px;
-    bottom: max(6px, env(safe-area-inset-bottom));
-  }
-  .tabbar button { min-width: 28px; height: 38px; padding: 0 3px; border-radius: 14px; }
-  .tabbar button.active { min-width: 72px; max-width: 96px; padding: 0 7px; gap: 4px; }
-  .tabIcon { width: 18px; height: 18px; flex-basis: 18px; }
+  .tabbar { height: calc(56px + env(safe-area-inset-bottom)); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
+  .tabIndicator { top: 6px; height: 42px; border-radius: 13px; }
+  .tabbar button { gap: 2px; padding: 1px 0; }
+  .tabIcon { width: 19px; height: 19px; flex-basis: 19px; }
+  .tabIcon svg { width: 19px; height: 19px; }
   .tabLabel { font-size: 9px; }
-  .tabbar button.active .tabLabel { max-width: 48px; }
+  .tabBadge { top: 1px; left: calc(50% + 7px); min-width: 14px; height: 14px; font-size: 9px; line-height: 11px; }
   .bookPickerDropdown { max-height: 45vh; padding: 6px; border-radius: 12px; }
   .bookPickerItem { font-size: 13px; }
   .bookPickerActions button { padding: 6px 10px; font-size: 12px; }
@@ -2138,10 +2135,11 @@ body.eye-care .tabbar button.active {
 @media (max-width: 320px) {
   .app { padding-left: 6px; padding-right: 6px; }
   h2 { font-size: 18px; }
-  .tabbar button { min-width: 26px; height: 36px; padding: 0 2px; }
-  .tabbar button.active { min-width: 66px; max-width: 88px; padding: 0 6px; }
-  .tabIcon { width: 17px; height: 17px; flex-basis: 17px; }
-  .tabLabel { font-size: 9px; }
+  .tabbar { height: calc(54px + env(safe-area-inset-bottom)); }
+  .tabIndicator { top: 6px; height: 40px; }
+  .tabIcon { width: 18px; height: 18px; flex-basis: 18px; }
+  .tabIcon svg { width: 18px; height: 18px; }
+  .tabLabel { font-size: 8.5px; }
   button { padding: 8px 9px; font-size: 12px; }
 }
 

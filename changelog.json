@@ -1,8 +1,16 @@
 {
   "product": "背群英",
   "packageName": "com.gaokao.vocab",
-  "latest": "v3.8.1",
+  "latest": "v3.8.2",
   "releases": [
+    {
+      "version": "v3.8.2",
+      "items": [
+        "重做 · 参考 Material 3 Expressive 与主流移动端导航：改为贴边不透明底座，去除悬浮玻璃与大块实心高亮",
+        "优化 · 7 个标签常显可辨识，选中胶囊按标签宽度伸缩并平滑滑动，图标上跳加粗、标签弹性放大",
+        "新增 · 错词本数量徽标与点击涟漪反馈，适配护眼模式、窄屏与系统减弱动效"
+      ]
+    },
     {
       "version": "v3.8.1",
       "items": [

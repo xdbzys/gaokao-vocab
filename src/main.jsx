@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Capacitor, Filesystem, Directory, Encoding } from './vendor/native-bridge';
 import './styles.css';
@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.8.1';
+const APP_VERSION = '3.8.2';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 382;
+const APP_VERSION_CODE = 384;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5592,10 +5592,27 @@ function App() {
   useEffect(() => {
     try { localStorage.setItem('gaokao_section', section); } catch (e) {}
   }, [section]);
-  // v3.8.1：底部导航动态脉冲反馈（配合伸缩标签）
+  // v3.8.2：底部导航滑动胶囊（按当前标签宽度伸缩）+ 点击反馈
   const [tabPulse, setTabPulse] = useState('');
   const tabPulseTimer = useRef(null);
+  const tabbarRef = useRef(null);
+  const tabBtnRefs = useRef({});
+  const [tabIndicator, setTabIndicator] = useState({ x: 0, w: 0, ready: false });
   useEffect(() => () => { if (tabPulseTimer.current) clearTimeout(tabPulseTimer.current); }, []);
+  useLayoutEffect(() => {
+    function measureTabIndicator() {
+      const btn = tabBtnRefs.current[section];
+      if (!btn) return;
+      const label = btn.querySelector('.tabLabel');
+      const labelW = label ? label.offsetWidth : 20;
+      const w = Math.round(Math.max(42, Math.min(btn.offsetWidth - 2, labelW * 1.1 + 24)));
+      const x = Math.round(btn.offsetLeft + (btn.offsetWidth - w) / 2);
+      setTabIndicator({ x: x, w: w, ready: true });
+    }
+    measureTabIndicator();
+    window.addEventListener('resize', measureTabIndicator);
+    return function () { window.removeEventListener('resize', measureTabIndicator); };
+  }, [section, settingsPageOpen]);
   // 供原生判断"是否正忙"：听读播放中时热更新延后到下次启动，避免播放被打断
   useEffect(() => {
     try { window.__listenBusy = function () { return !!listenPlayingRef.current; }; } catch (e) {}
@@ -12182,28 +12199,37 @@ function App() {
         </div>
       )}
 
-      {/* 底部Tab栏（v3.8.1：弹性伸缩标签 + 点击脉冲动态效果） */}
-      <nav className={'tabbar' + (settingsPageOpen ? ' hidden' : '')} aria-label="主导航">
+      {/* 底部Tab栏（v3.8.2：M3 贴边底座 + 伸缩标签 + 滑动胶囊 + 错词徽标） */}
+      <nav ref={tabbarRef} className={'tabbar' + (settingsPageOpen ? ' hidden' : '')} aria-label="主导航">
+        <span
+          className={'tabIndicator' + (tabIndicator.ready ? ' ready' : '')}
+          style={{ transform: 'translateX(' + tabIndicator.x + 'px)', width: tabIndicator.w + 'px' }}
+          aria-hidden="true"
+        />
         {TABS.map(tab => {
           const isActive = section === tab.id;
           return (
             <button
               key={tab.id}
+              ref={function (el) { tabBtnRefs.current[tab.id] = el; }}
               type="button"
               className={(isActive ? 'active' : '') + (tabPulse === tab.id ? ' tabPulse' : '')}
               aria-current={isActive ? 'page' : undefined}
               title={tab.label}
               onClick={() => {
-                if (!isActive) {
-                  setTabPulse(tab.id);
-                  if (tabPulseTimer.current) clearTimeout(tabPulseTimer.current);
-                  tabPulseTimer.current = setTimeout(function () { setTabPulse(''); }, 430);
-                }
+                setTabPulse(tab.id);
+                if (tabPulseTimer.current) clearTimeout(tabPulseTimer.current);
+                tabPulseTimer.current = setTimeout(function () { setTabPulse(''); }, 460);
                 setSection(tab.id);
               }}
             >
               <span className="tabIcon"><tab.icon /></span>
               <span className="tabLabel">{tab.label}</span>
+              {tab.id === 'wrong' && wrongWords.length > 0 && (
+                <span key={'badge-' + wrongWords.length} className="tabBadge" aria-hidden="true">
+                  {wrongWords.length > 99 ? '99+' : wrongWords.length}
+                </span>
+              )}
             </button>
           );
         })}
