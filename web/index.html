@@ -19215,7 +19215,7 @@ function F0() {
 }
 var Qa = "3.8.2";
 var vf = [];
-var Ka = 385,
+var Ka = 386,
   z0 = [{
     name: "Gitee 镜像（国内最快、随构建更新）",
     url: "https://gitee.com/xdbzys/app/raw/master/gaokao-vocab.apk"
@@ -24930,24 +24930,7 @@ function Zw() {
     return function () {
       N.current && clearTimeout(N.current);
     };
-  }, []), L.useLayoutEffect(function () {
-    function o() {
-      var m = O.current[z];
-      if (!m) return;
-      var f = m.querySelector(".tabLabel"),
-        V = f ? f.offsetWidth : 20,
-        C = Math.round(Math.max(42, Math.min(m.offsetWidth - 2, V * 1.1 + 24))),
-        B = Math.round(m.offsetLeft + (m.offsetWidth - C) / 2);
-      se({
-        x: B,
-        w: C,
-        ready: !0
-      });
-    }
-    return o(), window.addEventListener("resize", o), function () {
-      window.removeEventListener("resize", o);
-    };
-  }, [z, wa]), L.useEffect(function () {
+  }, []), L.useEffect(function () {
     try {
       window.__listenBusy = function () {
         return !!fn.current;
@@ -25541,8 +25524,26 @@ function Zw() {
     Da = _L$useState104[1],
     _L$useState105 = L.useState(!1),
     wa = _L$useState105[0],
-    ks = _L$useState105[1],
-    _L$useState106 = L.useState(nr()),
+    ks = _L$useState105[1];
+  L.useLayoutEffect(function () {
+    function o() {
+      var m = O.current[z];
+      if (!m || !m.offsetWidth) return;
+      var f = m.querySelector(".tabLabel"),
+        V = f ? f.offsetWidth : 20,
+        C = Math.round(Math.max(42, Math.min(m.offsetWidth - 2, V * 1.1 + 24))),
+        B = Math.round(m.offsetLeft + (m.offsetWidth - C) / 2);
+      se({
+        x: B,
+        w: C,
+        ready: !0
+      });
+    }
+    return o(), window.addEventListener("resize", o), function () {
+      window.removeEventListener("resize", o);
+    };
+  }, [z, wa]);
+  var _L$useState106 = L.useState(nr()),
     xs = _L$useState106[0],
     ai = _L$useState106[1],
     _L$useState107 = L.useState("list"),
