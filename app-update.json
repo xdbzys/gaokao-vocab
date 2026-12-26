@@ -1,11 +1,11 @@
 {
-  "version": "3.8.2",
-  "versionCode": 386,
-  "changelog": "【v3.8.2】底部导航重做 · M3 贴边伸缩标签\n· 重做 · 参考 Material 3 Expressive 与主流移动端导航：改为贴边不透明底座，去除悬浮玻璃与大块实心高亮\n· 优化 · 7 个标签常显可辨识，选中胶囊按标签宽度伸缩并平滑滑动，图标上跳加粗、标签弹性放大\n· 新增 · 错词本数量徽标与点击涟漪反馈，适配护眼模式、窄屏与系统减弱动效",
+  "version": "3.9.0",
+  "versionCode": 391,
+  "changelog": "【v3.9.0】更新链路修复 · 听读深度优化 · 设计令牌与引导\n· 修复 · 应用内下载增加 usable 检查：apkSize=0 或 apkSha256 为空时不再下载，降级打开下载页并提示「安装包尚未就绪」\n· 修复 · 网页版更新判定改用已应用网页版本码 WEB_APPLIED_VERSION_CODE，不再反复提示有新版本\n· 修复 · 更新失败结构化分类：区分网络不可达、清单校验失败、下载失败、校验失败、无安装权限、安装失败\n· 听读 · 前台服务通知不再放控制按钮，播放控制统一归系统「正在播放」与蓝牙 AVRCP；保留后台保活与锁屏播放\n· 听读 · 系统语音自然度优化：语速 0.9–1.1、语调 0.8–1.2、分句韵律停顿与 ±2% 抖动，并预留离线神经 TTS 引擎接口\n· 听读 · 新增「认识/模糊/不认识」标记，直接写入掌握进度、错词本与今日统计，不重复计入题量\n· 界面 · 新增 --byy-* 全局设计令牌、深色模式与字号调节，补齐空态/重置筛选/新手引导，底部导航保持不变\n· 作者端 · CI 新增 apkSize 与 apkSha256 发布门禁，禁止异常清单进入 Release",
   "devNotes": "v3.4.0：①CORE_BOOK_IDS 默认四本，OPTIONAL_EXTRA_BOOK_DEFS 从 BOOK_DEFS 派生9本可选，builtInBooks 只映射核心（_allDefBooks 仍为全部建映射保证 ensureBookData 可用）。②我的页下载区 downloadOptionalBook/removeOptionalBook 复用 ensureBookData，下载状态存 OPTIONAL_EXTRA_STORAGE_KEY，启动空闲期恢复 applyNameOverride。③重命名 renameBookById：自定义存 customBooks，内置/可选存 BOOK_NAME_OVERRIDE_KEY，原地改运行时对象保持引用一致；词库管理页加重命名按钮。④删除可选词库同步清下载标记避免重启恢复。⑤后台只加载核心+已下载。验证：20项源码断言+12项流程模拟+首屏249.1KB+ES5+Chromium37+CI门禁全过。\nv3.4.1: 修复「检查不到新版本」根因。(a) 真因: CI 的 Bump 步骤只在构建工作区把版本号写入 APK/web/app-update.json，Gitee/mirror 提交步骤从未把 main.jsx 的 APP_VERSION_CODE、build.gradle 的 versionCode/versionName 提交回仓库，导致源码版本长期停在 v2.96/328、gradle 停在 286/2.74.0，与线上清单永久脱节。(b) 客户端 checkCloudUpdate 用 localCode=Math.max(APP_VERSION_CODE, nativeCode) 作基线，页面常量被抬高时会掩盖旧 APK，误判已最新；改为原生 App 只以本机安装包真实 versionCode 为基线，页面常量仅在读不到真实版本时回退。(c) 网页版更新检查增加 versionCode 数值比较，避免只比版本字符串时漏检。(d) CI mirror 步骤把 Bump 后的源码三处一并回写 master；新增 Version baseline consistency gate，源码/gradle/清单任一版本不一致即让流水线失败，从机制上杜绝复发。版本 3.4.1 / versionCode 339。",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
   "webHtmlUrl": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/web/index.html",
-  "apkSize": 4757716,
-  "apkSha256": "4b7ee60d6d3716be45b3bc41f296b5a3b794292d2afdeed939208a9d2ff4a8b4"
+  "apkSize": 4765620,
+  "apkSha256": "2a46f5e80387f927ea28d1db5c8b38b9337fb47958c2f054f26374daa7e69b51"
 }
