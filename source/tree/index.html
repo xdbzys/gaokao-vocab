@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- v2.92.0 启动自愈守卫：必须先于任何业务脚本 -->
+    <script>
+    /* ============================================================
+       v2.92.0 启动自愈守卫（ES5 / 零依赖 / 必须先于任何业务脚本执行）
+       ------------------------------------------------------------
+       目标：让「闪退 / 打不开」不再变成死锁，也不依赖 React 能否起来。
+       ① 上次启动若未完成（OOM / ANR / 被系统杀 / 整页重载中断），
+          本次自动记一次异常；连续 2 次即进入安全模式，业务层跳过所有启动期重活。
+       ② React 未挂载、入口分片加载失败、模块顶层抛错时，
+          用纯 DOM 弹出恢复面板（这段本身不依赖 React，也不依赖任何网络资源）。
+       ③ 打不开 App 时用户点不到「检查更新」，恢复面板直接给安装包下载地址，
+          形成不依赖坏版本自身的外部救援通道。
+       注意：本文件被两个构建脚本内联进 <head>，不要写 import/export/箭头函数。
+       ============================================================ */
+    (function () {
+      var KEY = 'gaokao_boot_guard_v1';
+      var APK_URL = 'https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk';
+      var st = { pending: 0, crashes: 0, lastError: '', ts: 0, forced: 0 };
+      try {
+        var raw = window.localStorage.getItem(KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') st = p; }
+      } catch (e) {}
+
+      var now = Date.now();
+      // 只累计「近期」的未完成启动，避免几个月前的一次异常让设备永远进安全模式
+      if (st.pending && (now - (st.ts || 0)) < 5 * 86400000) {
+        st.crashes = (st.crashes || 0) + 1;
+      } else {
+        st.crashes = 0;
+      }
+      st.pending = 1;
+      st.ts = now;
+      var safe = !!st.forced || (st.crashes || 0) >= 2;
+      try { window.localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+      window.__safeMode = safe;
+      window.__bootGuard = {
+        crashes: st.crashes || 0,
+        safeMode: safe,
+        /* 业务挂载成功后调用：清掉「未完成启动」标记与连续异常计数 */
+        markReady: function () {
+          try {
+            var s = JSON.parse(window.localStorage.getItem(KEY) || '{}');
+            s.pending = 0; s.crashes = 0; s.ts = Date.now();
+            window.localStorage.setItem(KEY, JSON.stringify(s));
+          } catch (e) {}
+        },
+        /* 恢复面板按钮：清本机数据后重启 */
+        clearAndReload: function () {
+          try {
+            var rm = [];
+            for (var i = 0; i < window.localStorage.length; i++) {
+              var k = window.localStorage.key(i);
+              if (k && k.indexOf('gaokao') === 0) rm.push(k);
+            }
+            for (var j = 0; j < rm.length; j++) window.localStorage.removeItem(rm[j]);
+          } catch (e) {}
+          try { window.location.reload(); } catch (e) {}
+        },
+        /* 恢复面板按钮：强制安全模式重启 */
+        enterSafe: function () {
+          try {
+            var s = JSON.parse(window.localStorage.getItem(KEY) || '{}');
+            s.forced = 1; s.pending = 0; s.crashes = 0; s.ts = Date.now();
+            window.localStorage.setItem(KEY, JSON.stringify(s));
+          } catch (e) {}
+          try { window.location.reload(); } catch (e) {}
+        }
+      };
+
+      /* 记录致命错误摘要；同时吞掉 unhandledrejection，避免老 WebView 整页红屏 */
+      function note(kind, msg) {
+        window.__lastBootError = kind + ': ' + msg;
+        try {
+          var s = JSON.parse(window.localStorage.getItem(KEY) || '{}');
+          s.lastError = String(window.__lastBootError).slice(0, 300);
+          window.localStorage.setItem(KEY, JSON.stringify(s));
+        } catch (e) {}
+      }
+      window.addEventListener('error', function (e) {
+        try { note('脚本错误', (e && (e.message || (e.error && e.error.message))) || '未知'); } catch (e2) {}
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        try { e.preventDefault(); } catch (e2) {}
+        try {
+          var r = e && e.reason;
+          note('未处理的 Promise', (r && (r.message || r)) || '未知');
+        } catch (e2) {}
+      });
+
+      /* 9s（单文件版）/ 16s（多文件版，要等分片）后仍没挂载 → 显示恢复面板 */
+      var hasSkeleton = true;
+      try { hasSkeleton = !!document.getElementById('appSkeleton'); } catch (e) {}
+      var WAIT = hasSkeleton ? 16000 : 9000;
+      setTimeout(function () {
+        try {
+          var root = document.getElementById('root');
+          if (root && root.children && root.children.length > 0) return; // 已正常启动
+          if (window.__bootPanelShown) return;
+          window.__bootPanelShown = 1;
+          var sk = document.getElementById('appSkeleton');
+          if (sk && sk.parentNode) { try { sk.parentNode.removeChild(sk); } catch (e) {} }
+          var box = document.createElement('div');
+          box.setAttribute('data-boot-guard', '1');
+          box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#f5f7fb;color:#1f2937;'
+            + 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;'
+            + 'display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
+          var card = document.createElement('div');
+          card.style.cssText = 'max-width:420px;width:100%;background:#fff;border-radius:18px;padding:26px 22px;'
+            + 'box-shadow:0 12px 36px rgba(15,23,42,.12);text-align:center;';
+          var h = document.createElement('div');
+          h.textContent = '应用没能正常启动';
+          h.style.cssText = 'font-size:19px;font-weight:700;margin-bottom:10px;';
+          var p = document.createElement('div');
+          var reason = window.__safeMode
+            ? '检测到连续启动异常，已进入安全模式（跳过后台词库加载与自动更新）。'
+            : '首次加载未完成，可能是网络较慢或页面数据损坏。';
+          p.textContent = reason;
+          p.style.cssText = 'font-size:13px;line-height:1.7;color:#4b5563;margin-bottom:8px;';
+          var err = document.createElement('div');
+          err.textContent = (window.__lastBootError || (st && st.lastError) || '未捕获到具体错误');
+          err.style.cssText = 'font-size:11px;color:#9ca3af;word-break:break-all;margin-bottom:18px;max-height:64px;overflow:hidden;';
+          card.appendChild(h); card.appendChild(p); card.appendChild(err);
+
+          function btn(label, primary, fn) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.textContent = label;
+            b.style.cssText = 'display:block;width:100%;margin:8px 0;padding:11px 16px;border-radius:11px;'
+              + 'font-size:14px;cursor:pointer;border:1px solid ' + (primary ? '#2563eb' : '#e5e7eb') + ';'
+              + 'background:' + (primary ? '#2563eb' : '#fff') + ';color:' + (primary ? '#fff' : '#374151') + ';';
+            b.onclick = fn;
+            return b;
+          }
+          card.appendChild(btn('安全模式启动（推荐）', true, function () { window.__bootGuard.enterSafe(); }));
+          card.appendChild(btn('清除本机数据并重启', false, function () { window.__bootGuard.clearAndReload(); }));
+          card.appendChild(btn('重新加载', false, function () { try { window.location.reload(); } catch (e) {} }));
+          card.appendChild(btn('下载最新版安装包（覆盖安装，学习记录保留）', false, function () {
+            try { window.location.href = APK_URL; } catch (e) {}
+          }));
+          var tip = document.createElement('div');
+          tip.textContent = '若 App 反复闪退，请直接用手机浏览器打开上面的安装包覆盖安装。';
+          tip.style.cssText = 'font-size:11px;color:#9ca3af;margin-top:12px;line-height:1.6;';
+          card.appendChild(tip);
+          box.appendChild(card);
+          document.body.appendChild(box);
+        } catch (e) { /* 守卫自身绝不能抛错 */ }
+      }, WAIT);
+    })();
+
+    </script>
+
+
+    <script>
+      // 旧版浏览器兼容补丁（安卓10 WebView / Chromium 61-97 等）：补齐新语法时代的 API
+      (function () {
+        function def(obj, prop, value) {
+          if (obj[prop] === undefined) {
+            try { Object.defineProperty(obj, prop, { value: value, writable: true, configurable: true }); }
+            catch (e) { obj[prop] = value; }
+          }
+        }
+        // globalThis (Chrome 67+)
+        if (typeof globalThis === 'undefined') { window.globalThis = window; }
+        // String.prototype.replaceAll (Chrome 85+)：走正则以支持函数替换与 $ 模式
+        def(String.prototype, 'replaceAll', function (search, replacement) {
+          if (search instanceof RegExp) {
+            if (!search.global) throw new TypeError('String.prototype.replaceAll called with a non-global RegExp argument');
+            return this.replace(search, replacement);
+          }
+          var escaped = String(search).replace(/[\\^$*+?.()|[\]{}]/g, '\\$&');
+          return String(this).replace(new RegExp(escaped, 'g'), replacement);
+        });
+        // Array.prototype.at / String.prototype.at (Chrome 92+)
+        function atImpl(n) {
+          n = Math.trunc(Number(n)) || 0;
+          if (n < 0) n += this.length;
+          if (n < 0 || n >= this.length) return undefined;
+          return this[n];
+        }
+        def(Array.prototype, 'at', atImpl);
+        def(String.prototype, 'at', function (n) {
+          n = Math.trunc(Number(n)) || 0;
+          if (n < 0) n += this.length;
+          if (n < 0 || n >= this.length) return undefined;
+          return this.charAt(n);
+        });
+        try {
+          if (typeof Int8Array === 'function' && Int8Array.prototype && Int8Array.prototype.at === undefined) {
+            var taProto = Object.getPrototypeOf(Int8Array.prototype);
+            if (taProto && taProto.at === undefined) def(taProto, 'at', atImpl);
+          }
+        } catch (e) {}
+        // Object.hasOwn (Chrome 93+)
+        def(Object, 'hasOwn', function (obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); });
+        // Array.prototype.findLast / findLastIndex (Chrome 97+)
+        def(Array.prototype, 'findLast', function (fn, thisArg) {
+          for (var i = this.length - 1; i >= 0; i--) { if (fn.call(thisArg, this[i], i, this)) return this[i]; }
+          return undefined;
+        });
+        def(Array.prototype, 'findLastIndex', function (fn, thisArg) {
+          for (var i = this.length - 1; i >= 0; i--) { if (fn.call(thisArg, this[i], i, this)) return i; }
+          return -1;
+        });
+        // structuredClone (Chrome 98+)：JSON 回退，覆盖普通数据场景
+        def(window, 'structuredClone', function (v) { return JSON.parse(JSON.stringify(v)); });
+        // Array.prototype.flat / flatMap (Chrome 69+) 兜底
+        def(Array.prototype, 'flat', function (d) {
+          d = d === undefined ? 1 : Math.floor(d); if (d < 0) d = 0;
+          var out = [];
+          (function walk(arr, depth) {
+            for (var i = 0; i < arr.length; i++) {
+              var x = arr[i];
+              if (Array.isArray(x) && depth < d) walk(x, depth + 1); else out.push(x);
+            }
+          })(this, 0);
+          return out;
+        });
+        def(Array.prototype, 'flatMap', function (fn, thisArg) {
+          var out = [];
+          for (var i = 0; i < this.length; i++) {
+            var r = fn.call(thisArg, this[i], i, this);
+            if (Array.isArray(r)) { for (var j = 0; j < r.length; j++) out.push(r[j]); } else out.push(r);
+          }
+          return out;
+        });
+        // Promise.allSettled (Chrome 76+)
+        def(Promise, 'allSettled', function (iterable) {
+          return Promise.all(Array.from(iterable).map(function (p) {
+            return Promise.resolve(p).then(
+              function (v) { return { status: 'fulfilled', value: v }; },
+              function (e) { return { status: 'rejected', reason: e }; }
+            );
+          }));
+        });
+        // String.prototype.matchAll (Chrome 73+)：返回数组（天然可迭代，兼容 for-of/展开/Array.from）
+        def(String.prototype, 'matchAll', function (regexp) {
+          if (!(regexp instanceof RegExp)) throw new TypeError('String.prototype.matchAll must be called with a RegExp');
+          var flags = String(regexp.flags || '');
+          if (flags.indexOf('g') < 0) throw new TypeError('String.prototype.matchAll must be called with a global RegExp');
+          var re = new RegExp(regexp.source, flags);
+          var str = String(this);
+          var results = [];
+          var m;
+          while ((m = re.exec(str)) !== null) {
+            var copy = m.slice(0);
+            copy.index = m.index;
+            copy.input = str;
+            results.push(copy);
+            if (m[0] === '') re.lastIndex++;
+            if (re.lastIndex > str.length) break;
+          }
+          return results;
+        });
+        // String.prototype.trimStart / trimEnd (Chrome 66+)
+        def(String.prototype, 'trimStart', function () { return String(this).replace(/^\s+/, ''); });
+        def(String.prototype, 'trimEnd', function () { return String(this).replace(/\s+$/, ''); });
+        // window.queueMicrotask (Chrome 71+)
+        def(window, 'queueMicrotask', function (cb) { Promise.resolve().then(cb); });
+        // navigator.clipboard.writeText (Chrome 66+)：execCommand 回退
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) {
+            var clipWrite = function (text) {
+              return new Promise(function (resolve, reject) {
+                var ta = document.createElement('textarea');
+                ta.value = String(text);
+                ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus(); ta.select();
+                try {
+                  var ok = document.execCommand('copy');
+                  document.body.removeChild(ta);
+                  if (ok) resolve(); else reject(new Error('copy failed'));
+                } catch (e) { try { document.body.removeChild(ta); } catch (e2) {} reject(e); }
+              });
+            };
+            if (!navigator.clipboard) {
+              navigator.clipboard = { writeText: clipWrite, readText: function () { return Promise.resolve(''); } };
+            } else {
+              if (!navigator.clipboard.writeText) navigator.clipboard.writeText = clipWrite;
+              if (!navigator.clipboard.readText) navigator.clipboard.readText = function () { return Promise.resolve(''); };
+            }
+          }
+        } catch (e) {}
+
+        // ===== 安卓 5.0.2 WebView (Chromium ~37) 关键 API 兜底 =====
+        // Object.assign (Chrome 45+)
+        if (typeof Object.assign !== 'function') {
+          Object.assign = function (target) {
+            if (target == null) throw new TypeError('Cannot convert undefined or null to object');
+            var to = Object(target);
+            for (var i = 1; i < arguments.length; i++) {
+              var src = arguments[i];
+              if (src != null) {
+                for (var k in src) {
+                  if (Object.prototype.hasOwnProperty.call(src, k)) to[k] = src[k];
+                }
+              }
+            }
+            return to;
+          };
+        }
+        // Object.keys 已在 Chrome 5+ 支持，entries/values (Chrome 54+)
+        if (typeof Object.entries !== 'function') {
+          Object.entries = function (obj) {
+            var arr = [];
+            for (var k in obj) {
+              if (Object.prototype.hasOwnProperty.call(obj, k)) arr.push([k, obj[k]]);
+            }
+            return arr;
+          };
+        }
+        if (typeof Object.values !== 'function') {
+          Object.values = function (obj) {
+            var arr = [];
+            for (var k in obj) {
+              if (Object.prototype.hasOwnProperty.call(obj, k)) arr.push(obj[k]);
+            }
+            return arr;
+          };
+        }
+        // Array.from (Chrome 45+)
+        if (typeof Array.from !== 'function') {
+          Array.from = function (arrLike, mapper, thisArg) {
+            var out = [];
+            var len = arrLike && arrLike.length >>> 0;
+            for (var i = 0; i < len; i++) {
+              var v = arrLike[i];
+              out.push(mapper ? mapper.call(thisArg, v, i) : v);
+            }
+            return out;
+          };
+        }
+        // Array.prototype.includes (Chrome 47+)
+        def(Array.prototype, 'includes', function (search) {
+          for (var i = 0; i < this.length; i++) { if (this[i] === search || (isNaN(this[i]) && isNaN(search) && typeof this[i] === 'number' && typeof search === 'number')) return true; }
+          return false;
+        });
+        // String.prototype.includes (Chrome 41+)
+        def(String.prototype, 'includes', function (search, start) {
+          if (start === undefined) start = 0;
+          if (start < 0) start = 0;
+          return String(this).indexOf(search, start) !== -1;
+        });
+        // Array.prototype.find (Chrome 45+) —— 应用/React 高频使用
+        def(Array.prototype, 'find', function (fn, thisArg) {
+          for (var i = 0; i < this.length; i++) { if (fn.call(thisArg, this[i], i, this)) return this[i]; }
+          return undefined;
+        });
+        // Array.prototype.findIndex (Chrome 45+)
+        def(Array.prototype, 'findIndex', function (fn, thisArg) {
+          for (var i = 0; i < this.length; i++) { if (fn.call(thisArg, this[i], i, this)) return i; }
+          return -1;
+        });
+        // Object.assign 之外的 ES2015 静态：Object.freeze/keys 已原生支持
+
+        // ===== fetch (Chrome 42+)：基于 XHR 的最小实现，仅覆盖应用所需 GET/JSON =====
+        if (typeof window.fetch !== 'function') {
+          window.fetch = function (input, init) {
+            init = init || {};
+            var method = (init.method || 'GET').toUpperCase();
+            var url = (typeof input === 'string') ? input : (input && input.url) || String(input);
+            return new Promise(function (resolve, reject) {
+              var xhr = new XMLHttpRequest();
+              xhr.open(method, url, true);
+              if (init.headers) {
+                var h = init.headers;
+                if (h instanceof Object) {
+                  for (var k in h) {
+                    if (Object.prototype.hasOwnProperty.call(h, k)) {
+                      try { xhr.setRequestHeader(k, h[k]); } catch (e) {}
+                    }
+                  }
+                }
+              }
+              xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4) return;
+                var ok = xhr.status >= 200 && xhr.status < 300;
+                var bodyText = xhr.responseText || '';
+                var resp = {
+                  ok: ok, status: xhr.status, statusText: xhr.statusText,
+                  headers: { get: function (n) { try { return xhr.getResponseHeader(n); } catch (e) { return null; } } },
+                  text: function () { return Promise.resolve(bodyText); },
+                  json: function () { return Promise.resolve(JSON.parse(bodyText)); },
+                  blob: function () { return Promise.resolve(new Blob([bodyText])); },
+                  clone: function () { return resp; }
+                };
+                if (ok) resolve(resp); else reject(new TypeError('Network request failed: ' + xhr.status));
+              };
+              xhr.onerror = function () { reject(new TypeError('Network request failed')); };
+              try {
+                xhr.send(init.body || null);
+              } catch (e) { reject(e); }
+            });
+          };
+        }
+      })();
+    </script>
+    <script>
+      // 在任何内容加载前，强制注销所有旧 Service Worker 并清空缓存
+      // 注意：Android WebView（file:// 或 Capacitor）中 SW/caches API 处于 invalid state，
+      //       任何一层 Promise reject 都可能触发 unhandledrejection 红屏，
+      //       因此每个 Promise 都必须单独接 catch（外层 catch 兜不住 forEach 内的丢弃值）
+      window.__SW_GUARD__ = 1; // 安全标记：MainActivity 据此识别安全版本（勿删）
+      (function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            var pRegs = navigator.serviceWorker.getRegistrations();
+            if (pRegs && pRegs.then) {
+              pRegs.then(function (regs) {
+                (regs || []).forEach(function (r) {
+                  try {
+                    var pu = r.unregister();
+                    if (pu && pu.catch) pu.catch(function () {});
+                  } catch (e) {}
+                });
+              }).catch(function () {});
+            }
+          }
+          if (window.caches) {
+            var pKeys = caches.keys();
+            if (pKeys && pKeys.then) {
+              pKeys.then(function (keys) {
+                (keys || []).forEach(function (k) {
+                  try {
+                    var pd = caches.delete(k);
+                    if (pd && pd.catch) pd.catch(function () {});
+                  } catch (e) {}
+                });
+              }).catch(function () {});
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#111827" />
+    <!-- __SW_GUARD__ 安全标记：MainActivity 云端内容校验用（勿删） -->
+    <meta name="__SW_GUARD__" content="v1" />
+    <meta name="description" content="高中高考英语单词与短语背诵软件" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- Apple PWA 支持 -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="高考词汇" />
+    <!-- v3.5.1：标签页图标统一为软件同款（黑色圆角方块 + 白色书本 + 蓝色对勾），避免浏览器回退到默认 favicon.ico -->
+    <link rel="icon" type="image/png" href="data:image/png;base64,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" />
+    <link rel="apple-touch-icon" href="data:image/png;base64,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" />
+    <title>背群英</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

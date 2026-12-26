@@ -1,0 +1,11 @@
+{
+  "version": "3.8.2",
+  "versionCode": 385,
+  "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
+  "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
+  "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
+  "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
+  "apkSize": 4708994,
+  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
+  "changelog": "【v3.8.2】底部导航重做 · M3 贴边伸缩标签\n· 重做 · 参考 Material 3 Expressive 与主流移动端导航：改为贴边不透明底座，去除悬浮玻璃与大块实心高亮\n· 优化 · 7 个标签常显可辨识，选中胶囊按标签宽度伸缩并平滑滑动，图标上跳加粗、标签弹性放大\n· 新增 · 错词本数量徽标与点击涟漪反馈，适配护眼模式、窄屏与系统减弱动效"
+}
