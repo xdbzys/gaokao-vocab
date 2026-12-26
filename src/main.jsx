@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Capacitor, Filesystem, Directory, Encoding } from './vendor/native-bridge';
 import './styles.css';
@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.8.2';
+const APP_VERSION = '3.9.0';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 385;
+const APP_VERSION_CODE = 390;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -206,6 +206,59 @@ function isNewerVersion(remote, local) {
     if (x < y) return false;
   }
   return false;
+}
+/* v3.9.0：更新清单可用性判定（纯函数，便于单测）。
+   仅当 apkSize > 0 且 apkSha256 为 64 位十六进制时允许应用内下载；
+   否则降级为打开下载页并提示「安装包尚未就绪」，避免下载到损坏/半成品包。 */
+function isUsableApkManifest(info) {
+  var d = info || {};
+  var size = Number(d.apkSize);
+  var sha = String(d.apkSha256 || '').trim();
+  return isFinite(size) && size > 0 && /^[a-fA-F0-9]{64}$/.test(sha);
+}
+/* v3.9.0：更新失败结构化分类（纯函数），按阶段与原始错误信息给出差异化文案 */
+function classifyUpdateFailure(stage, message) {
+  var m = String(message || '');
+  var s = String(stage || '');
+  if (s === 'network' || /network|abort|timeout|fetch|Failed to fetch|连接失败|网络|HTTP 5\d\d/i.test(m)) {
+    return { code: 'network', title: '网络不可达', hint: '请检查网络后重试；离线时仍可继续使用已下载的单词。' };
+  }
+  if (s === 'manifest' || /清单|manifest|versionCode|JSON|Unexpected token|bad manifest|数据格式/i.test(m)) {
+    return { code: 'manifest', title: '清单校验失败', hint: '已尝试备用清单源；仍失败请前往官网下载。' };
+  }
+  if (s === 'verify' || /sha256|校验|hash|digest|签名不一致/i.test(m)) {
+    return { code: 'verify', title: '校验失败', hint: '安装包校验未通过，已删除损坏文件并切换备用源重试。' };
+  }
+  if (s === 'permission' || /permission|权限|未知来源|REQUEST_INSTALL/i.test(m)) {
+    return { code: 'permission', title: '无安装权限', hint: '请在系统设置中允许「安装未知应用」后重试。' };
+  }
+  if (s === 'download' || /下载失败|download fail|HTTP 4\d\d/i.test(m)) {
+    return { code: 'download', title: '下载失败', hint: '已自动切换备用地址重试；请检查剩余存储空间。' };
+  }
+  if (s === 'install' || /install|安装|未生效/i.test(m)) {
+    return { code: 'install', title: '安装失败', hint: '可能是取消了系统安装或被安全策略拦截，可清除缓存后重试。' };
+  }
+  return { code: 'unknown', title: '更新未完成', hint: '请重试，或前往官网下载安装包。' };
+}
+const WEB_APPLIED_VERSION_CODE_KEY = 'WEB_APPLIED_VERSION_CODE';
+
+/* v3.9.0：新手引导与页面提示拆为按需 chunk（不占首屏 gzip 预算） */
+const ByyOnboarding = lazy(function () {
+  return import('./byy-guide').then(function (m) { return { default: m.ByyOnboarding }; });
+});
+const ByyTip = lazy(function () {
+  return import('./byy-guide').then(function (m) { return { default: m.ByyTip }; });
+});
+const BYY_WRONG_EMPTY = { title: '还没有错词', hint: '答错和模糊的词会自动收进来，这里只刷错题。', btn: '去背诵' };
+function ByyEmptyState({ title, hint, actionText, onAction }) {
+  return (
+    <div className="byyEmptyState">
+      <div className="byyEmptyIcon" aria-hidden="true">○</div>
+      <div className="byyEmptyTitle">{title}</div>
+      {hint ? <div className="byyEmptyHint">{hint}</div> : null}
+      {actionText && onAction ? <button type="button" className="byyEmptyBtn" onClick={onAction}>{actionText}</button> : null}
+    </div>
+  );
 }
 function confirmInApp(opts) {
   var o = opts || {};
@@ -2419,6 +2472,9 @@ function loadSettings() {
       volumeKeyNav: false,
       // v2.80.0：护眼模式（暖色低蓝光单开关）
       eyeCare: false,
+      // v3.9.0：全局字号缩放与深色模式（持久化在 gaokao_settings）
+      fontScale: 1,
+      darkMode: false,
       // v2.80.0：艾宾浩斯记忆法（按遗忘曲线安排复习）
       ebbinghaus: false,
       // v2.80.0：答题音效
@@ -2450,7 +2506,7 @@ function loadSettings() {
     return merged;
   } catch {
     const savedMode = localStorage.getItem(MODE_KEY);
-    return { dailyGoal: 50, remindEnabled: false, remindHour: 20, remindMinute: 0, speakRate: 0.78, mode: savedMode || 'en-to-cn', difficulty: 'easy', detailMode: 'brief', shuffleMode: false, autoJump: false, autoJumpDelay: 1500, showAnnouncement: true, autoSpeak: true, autoMaster: false, navAutoSpeak: true, volumeKeyNav: false, eyeCare: false, ebbinghaus: false, soundEnabled: false, soundCorrect: 'c1', soundWrong: 'w1', answerFullPoints: false, freqFirst: false, meaningScope: 'highfreq', passageWay: 'choice', netEnrich: true };
+    return { dailyGoal: 50, remindEnabled: false, remindHour: 20, remindMinute: 0, speakRate: 0.78, mode: savedMode || 'en-to-cn', difficulty: 'easy', detailMode: 'brief', shuffleMode: false, autoJump: false, autoJumpDelay: 1500, showAnnouncement: true, autoSpeak: true, autoMaster: false, navAutoSpeak: true, volumeKeyNav: false, eyeCare: false, fontScale: 1, darkMode: false, ebbinghaus: false, soundEnabled: false, soundCorrect: 'c1', soundWrong: 'w1', answerFullPoints: false, freqFirst: false, meaningScope: 'highfreq', passageWay: 'choice', netEnrich: true };
   }
 }
 
@@ -4908,56 +4964,115 @@ function listenSleep(ms, token, tokenRef) {
   });
 }
 
+/* v3.9.0：听读语音引擎抽象（离线优先，预留神经 TTS 适配插槽）
+   引擎需实现 { id, available(), speak(text, prosody) -> Promise<boolean> }；
+   按注册优先级尝试，全部不可用才回退系统 speechSynthesis。
+   离线神经 TTS（Sherpa-ONNX + Kokoro / Piper）须内置模型或离线包导入，禁止在线合成。 */
+const BYY_TTS_ENGINES = [];
+function byyRegisterTtsEngine(engine) {
+  if (engine && typeof engine.speak === 'function' && BYY_TTS_ENGINES.indexOf(engine) < 0) {
+    BYY_TTS_ENGINES.unshift(engine);
+  }
+}
+function byyTtsProsody(rate, text) {
+  var base = Math.max(0.5, Math.min(2, Number(rate) || 1));
+  var micro = (Math.random() - 0.5) * 0.04; // ±2% 轻微抖动，降低机械感
+  return {
+    rate: Math.round(Math.max(0.9, Math.min(1.1, base * (1 + micro))) * 1000) / 1000,
+    pitch: Math.round((0.8 + Math.random() * 0.4) * 100) / 100, // 0.8–1.2 语调微调
+    pauseMs: 90 + Math.round(Math.random() * 50) + (String(text || '').length > 24 ? 40 : 0)
+  };
+}
+function byySplitProsodyText(text) {
+  var s = String(text || '').trim();
+  if (!s) return [];
+  if (s.length <= 18) return [s];
+  var out = [], buf = '';
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    buf += ch;
+    if (/[，,；;。.!！?？]/.test(ch) && buf.length >= 4) { out.push(buf.trim()); buf = ''; }
+  }
+  if (buf.trim()) out.push(buf.trim());
+  return out.length ? out : [s];
+}
+
 // 系统语音朗读：返回 Promise<boolean>（true = 确实发声了）
-// 修复：部分设备无 TTS 引擎时 speak() 不报错也不触发 onend/onerror，
-// 旧实现会静默等待整段超时，表现为"中文没声音"。这里用 onstart 探活：
-// 1.8 秒内没有 onstart 即判定该设备发不出声，立即回退网络语音
+// v3.9.0：优先已注册离线引擎 → 系统 TTS 分句韵律（语速 0.9–1.1 / 语调 0.8–1.2 /
+// 段间自然停顿 / ±2% 抖动）；保留 1.8s onstart 探活与超时兜底，无声即回退网络语音。
 function speakTtsAsync(text, lang, rate, companion) {
   return new Promise(function (resolve) {
     if (!text || !('speechSynthesis' in window)) { resolve(false); return; }
-    var settled = false;
-    var started = false;
+    var prosody = byyTtsProsody(rate, text);
+    var settled = false, started = false, cancelled = false;
+    var timers = [];
+    var schedule = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
+    var clearAll = function () { timers.forEach(clearTimeout); timers = []; };
     var done = function (ok) {
       if (settled) return;
-      settled = true;
-      // v2.63.0：TTS 结束时让原生媒体卡片退出「播放中」状态
+      settled = true; cancelled = true; clearAll();
       try { if (companion && window.NativePlayer && window.NativePlayer.ttsState) window.NativePlayer.ttsState(false, 0); } catch (e2) {}
       if (_listenTtsDone === done) _listenTtsDone = null;
       listenPauseGate().then(function () { resolve(ok !== false); });
     };
     _listenTtsDone = done;
-    try {
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = lang;
-      var v = (lang === 'zh-CN') ? getZhTtsVoice() : null;
-      if (v) { try { u.voice = v; } catch (e) {} }
-      u.rate = Math.max(0.5, Math.min(2, rate));
-      u.pitch = 1;
-      u.onstart = function () { started = true; };
-      u.onend = function () { done(started); };
-      u.onerror = function () { done(false); };
-      // v2.63.0：TTS 伴侣模式 —— 系统语音朗读期间让原生 PlayerService 保持前台
-      // 并上报「播放中」，锁屏 / 控制中心媒体卡片才会显示且可暂停 / 继续 / 切词
+    for (var ei = 0; ei < BYY_TTS_ENGINES.length; ei++) {
+      var eng = BYY_TTS_ENGINES[ei];
       try {
+        if (eng.available && eng.available() && typeof eng.speak === 'function') {
+          ((function (e) {
+            Promise.resolve(e.speak(text, prosody)).then(function (ok) { done(ok !== false); })
+              .catch(function () { done(false); });
+          })(eng));
+          return;
+        }
+      } catch (e3) {}
+    }
+    var segs = byySplitProsodyText(text);
+    var idx = 0;
+    try {
+      if (companion && window.NativePlayer && window.NativePlayer.ttsState) {
         var estMs = Math.max(1500, Math.min(30000, (lang === 'zh-CN'
-          ? 1200 + text.length * 300 / Math.max(0.5, rate)
-          : 1500 + text.length * 140 / Math.max(0.5, rate))));
-        if (companion && window.NativePlayer && window.NativePlayer.ttsState) window.NativePlayer.ttsState(true, Math.round(estMs));
-      } catch (e2) {}
-      window.speechSynthesis.speak(u);
-    } catch (e) { done(false); return; }
-    // 探活：1.8 秒仍无 onstart → 判定无声，回退
-    setTimeout(function () {
-      if (!settled && !started) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-        done(false);
+          ? 1200 + text.length * 300 / prosody.rate
+          : 1500 + text.length * 140 / prosody.rate)));
+        window.NativePlayer.ttsState(true, Math.round(estMs));
       }
-    }, 1800);
+    } catch (e2) {}
+    var speakNext = function () {
+      if (cancelled || settled) return;
+      if (idx >= segs.length) { done(started); return; }
+      var seg = segs[idx++];
+      try {
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(seg);
+        u.lang = lang;
+        var v = (lang === 'zh-CN') ? getZhTtsVoice() : null;
+        if (v) { try { u.voice = v; } catch (e) {} }
+        u.rate = prosody.rate;
+        u.pitch = prosody.pitch;
+        u.onstart = function () { started = true; };
+        u.onend = function () {
+          if (cancelled || settled) return;
+          if (idx < segs.length) schedule(speakNext, prosody.pauseMs);
+          else done(started);
+        };
+        u.onerror = function () { done(false); };
+        window.speechSynthesis.speak(u);
+      } catch (e) { done(false); return; }
+      if (idx === 1) {
+        schedule(function () {
+          if (!settled && !started) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+            done(false);
+          }
+        }, 1800);
+      }
+    };
+    speakNext();
     var ms = lang === 'zh-CN'
-      ? 1200 + text.length * 300 / Math.max(0.5, rate)
-      : 1500 + text.length * 140 / Math.max(0.5, rate);
-    setTimeout(function () { done(started); }, Math.max(1500, Math.min(30000, ms)));
+      ? 1200 + text.length * 300 / prosody.rate
+      : 1500 + text.length * 140 / prosody.rate;
+    schedule(function () { done(started); }, Math.max(1500, Math.min(30000, ms)) + segs.length * prosody.pauseMs);
   });
 }
 
@@ -5784,6 +5899,7 @@ function App() {
   const [autoJumping, setAutoJumping] = useState(false);
   const [cloudStatus, setCloudStatus] = useState('');
   const [updateInfo, setUpdateInfo] = useState(null);
+  const [updateFailure, setUpdateFailure] = useState(null); // v3.9.0：结构化更新失败原因
   // v2.68.0 百词斩同步导出（v2.70.0 并入词库导出面板）：按 500 词/批复制为「英文逗号分隔单词串」
   const [bcBatch, setBcBatch] = useState(0);
   // v2.67.0：本机安装包的真实版本（决定是否真的需要装新 APK）
@@ -6173,8 +6289,14 @@ function App() {
           // 历史只比字符串，遇到「只 bump versionCode、未改 versionName」的发版会漏检。
           const remoteCode = Number(data.versionCode || 0);
           const remoteName = String(data.version || '');
+          // v3.9.0：网页版以本地记录「已应用网页版本码」为基线，不使用 APK 版本码。
+          // 本页成功加载即写入当前版本码；热更生效后基线抬升，不再反复提示有新版本。
+          let appliedCode = 0;
+          try { appliedCode = Number(localStorage.getItem(WEB_APPLIED_VERSION_CODE_KEY) || 0) || 0; } catch (e) {}
+          try { localStorage.setItem(WEB_APPLIED_VERSION_CODE_KEY, String(APP_VERSION_CODE)); } catch (e) {}
+          const webBaselineCode = appliedCode > 0 ? Math.min(appliedCode, APP_VERSION_CODE) : APP_VERSION_CODE;
           const isNewer = isNewerVersion(remoteName, APP_VERSION)
-            || (remoteCode > 0 && remoteCode > APP_VERSION_CODE);
+            || (remoteCode > 0 && remoteCode > webBaselineCode);
           if (isNewer) {
             // 始终存版本名字符串，保证下方 isNewerVersion(webUpdateReady, APP_VERSION) 渲染判断口径一致。
             // 若远端恰好只 bump 了 code、versionName 未变，则构造显示名避免「有更新但不显示」。
@@ -6444,6 +6566,32 @@ function App() {
     }, 80);
     return () => clearTimeout(timer);
   }, [listenIndex, listenShowPL]);
+
+  // v3.9.0：听读与学习闭环联动 —— 听读中标记「认识/模糊/不认识」同步写入
+  // 学习进度、错词本与今日统计；同词同级不重复计入题量，切后台/刷新均从 localStorage 恢复。
+  const listenMarkedRef = useRef({});
+  const markListenMastery = function (item, level) {
+    if (!item || !item.term) return;
+    const key = termKey(item.term);
+    const prevLevel = listenMarkedRef.current[key] || '';
+    const next = { ...progressRef.current };
+    if (level === 'known') {
+      next[key] = 'mastered';
+      const old = (wrongWords || []).find(w => termKey(w.term) === key);
+      if (old) removeWrongWord(old.id);
+    } else {
+      if (next[key] === 'mastered') delete next[key];
+      addWrongWord(item);
+    }
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
+    if (prevLevel !== level) {
+      recordStudy(item);
+      listenMarkedRef.current[key] = level;
+    }
+    appTip(level === 'known' ? '已标记为认识并更新掌握进度' : '已加入错词本，后续优先复习', '听读学习');
+  };
 
   const changeListenFilter = function (v) {
     if (listenPlayingRef.current) stopListenPlayback();
@@ -7737,6 +7885,16 @@ function App() {
     }
   }, [settings.eyeCare]);
 
+  // v3.9.0：字号缩放与深色模式同步到 CSS 设计令牌（值持久化在 gaokao_settings）
+  useEffect(function () {
+    var scale = Math.max(0.9, Math.min(1.15, Number(settings.fontScale) || 1));
+    try { document.documentElement.style.setProperty('--byy-font-scale', String(scale)); } catch (e) {}
+    try {
+      if (settings.darkMode) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+    } catch (e) {}
+  }, [settings.fontScale, settings.darkMode]);
+
   // 问题5：重置某词库进度
   async function resetBookProgress(bookId) {
     const book = books.find(b => b.id === bookId);
@@ -8752,11 +8910,14 @@ function App() {
 
       const apkUrl = data.apkUrl || data.appUrl || '';
 
+      const apkUsable = isUsableApkManifest(data) && !!(data.apkUrl || data.appUrl || data.apkUrlCdn);
       const pkgInfo = {
         pkgOutdated: pkgOutdated,
         nativeCode: nativeCode,
         nativeName: nativeName,
         remoteCode: data.versionCode,
+        usable: apkUsable,
+        unusableReason: apkUsable ? '' : '安装包尚未就绪',
       };
       const pkgHint = pkgOutdated
         ? `本机安装包为 v${nativeName || (nativeCode > 0 ? nativeCode : '2.66.0 以下')}，需安装 v${version} 安装包后听读新功能才生效`
@@ -8774,8 +8935,11 @@ function App() {
           booksData: data.books,
           updating: false,
           ...pkgInfo,
+          usable: false,
+          unusableReason: '仅词库更新',
           pkgHint: '',
         });
+        setUpdateFailure(null);
         if (!silent) setCloudStatus('发现词库更新');
       } else {
         setUpdateInfo({
@@ -8794,6 +8958,7 @@ function App() {
           ...pkgInfo,
           pkgHint: pkgHint,
         });
+        setUpdateFailure(null);
         if (!silent) {
           /* v3.6.3：把本机/线上版本同时显示出来，避免"点了没反应、不知道差在哪" */
           const localName = nativeName || APP_VERSION;
@@ -8838,8 +9003,10 @@ function App() {
       }
     } catch (e) {
       console.error('[Update] Error:', e);
+      const fail = classifyUpdateFailure('manifest', e.message);
+      setUpdateFailure(fail);
       if (!silent) {
-        setCloudStatus(`检查失败：${e.message}`);
+        setCloudStatus(`❌ ${fail.title}：${fail.hint}`);
         setUpdateInfo(null);
         // 所有线路都失败时，提供浏览器下载回退
         setShowBrowserFallback(true);
@@ -8896,6 +9063,26 @@ function App() {
     // 兜底：原生长时间无任何回调（进程被系统杀掉等）时自动解锁，避免按钮永久卡死
     setTimeout(release, 10 * 60 * 1000);
 
+    // v3.9.0：usable 前置检查 —— apkSize=0 或 apkSha256 为空/非法时禁止应用内下载，
+    // 降级为打开下载页并提示「安装包尚未就绪」，避免下载损坏包。
+    const srcInfo = info || updateInfo || {};
+    if (!isUsableApkManifest(srcInfo)) {
+      const reason = '安装包尚未就绪（更新清单缺少有效的 APK 大小或 SHA-256 校验值）';
+      const fallback = urls[0] || 'https://xdbzys.github.io/gaokao-vocab/';
+      setUpdateFailure({ code: 'manifest', title: '安装包尚未就绪', hint: reason + '，已切换为打开下载页。' });
+      setCloudStatus('⚠️ ' + reason + '，已切换为打开下载页');
+      setInAppDownloading(false);
+      setUpdateInfo(prev => (prev ? { ...prev, updating: false, usable: false, unusableReason: reason } : prev));
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser) {
+          Capacitor.Plugins.Browser.open({ url: fallback }).catch(function () { window.open(fallback, '_blank'); });
+        } else { window.open(fallback, '_blank'); }
+      } catch (e2) { try { window.open(fallback, '_blank'); } catch (e3) {} }
+      release();
+      return;
+    }
+    setUpdateFailure(null);
+
     const wireCallbacks = () => {
       window.__apkUpdateProgress = (pct, msg) => {
         if (pct < 0) return; // 失败原因统一由 __apkUpdateDetail 展示
@@ -8907,7 +9094,17 @@ function App() {
         const tag = ({ source: '🔎 ', found: '✅ ', old_source: '⚠️ ', fail_source: '⚠️ ',
                        installing: '📲 ', permission: '🔐 ', signature: '🔏 ', busy: '⏳ ',
                        error: '❌ ' })[evt] || '';
-        if (msg) setCloudStatus(tag + msg);
+        // v3.9.0：结构化区分网络不可达 / 下载失败 / 校验失败 / 无安装权限 / 安装失败
+        const stage = ({ source: 'download', found: 'download', old_source: 'download',
+          fail_source: 'download', installing: 'install', permission: 'permission',
+          signature: 'verify', busy: 'install', error: 'download' })[evt] || 'unknown';
+        if (evt === 'error' || evt === 'fail_source' || evt === 'permission' || evt === 'signature') {
+          const fail = classifyUpdateFailure(stage, msg);
+          setUpdateFailure(fail);
+          setCloudStatus(`❌ ${fail.title}：${fail.hint}` + (msg ? `（${msg}）` : ''));
+        } else if (msg) {
+          setCloudStatus(tag + msg);
+        }
         if (evt === 'error' || evt === 'installing' || evt === 'permission' || evt === 'busy') {
           setInAppDownloading(false);
           setUpdateInfo(prev => (prev ? { ...prev, updating: false } : prev));
@@ -8932,7 +9129,9 @@ function App() {
           try { localStorage.removeItem('gaokao_dismissed_version'); } catch (e) {}
         } else {
           setInAppDownloading(false);
-          setCloudStatus(`⚠️ 安装未生效（本机仍是版本号 ${code}）。通常是取消了系统安装、或被系统安全策略拦截；请再点一次「立即更新」。若每次都这样，先卸载旧版再装新包`);
+          const fail = classifyUpdateFailure('install', '安装未生效 code=' + code);
+          setUpdateFailure(fail);
+          setCloudStatus(`❌ ${fail.title}（本机仍是版本号 ${code}）：${fail.hint}`);
           setUpdateInfo(prev => (prev ? { ...prev, updating: false } : prev));
         }
       };
@@ -9149,6 +9348,17 @@ function App() {
 
             <h4 className="settingsSubTitle">学习辅助与反馈</h4>
             <ToggleSwitch label="护眼模式" desc="绿色低蓝光，长时间阅读更舒适" value={settings.eyeCare} onChange={v => { setSettings(s => ({ ...s, eyeCare: v })); saveSettings({ ...settings, eyeCare: v }); }} />
+            <div className="settingsRowTitle byyScaleTitle">显示字号 <span className="byyScaleVal">{Math.round((settings.fontScale || 1) * 100)}%</span></div>
+            <input type="range" className="byyScaleSlider" min={0.9} max={1.15} step={0.05}
+              value={settings.fontScale || 1} aria-label="显示字号"
+              onChange={e => {
+                const v = Number(e.target.value) || 1;
+                const next = { ...settings, fontScale: v };
+                setSettings(next); saveSettings(next);
+                try { document.documentElement.style.setProperty('--byy-font-scale', String(v)); } catch (err) {}
+              }} />
+            <ToggleSwitch label="深色模式" desc="深色背景，夜间阅读更舒适" value={!!settings.darkMode}
+              onChange={v => { const next = { ...settings, darkMode: v }; setSettings(next); saveSettings(next); }} />
             <ToggleSwitch label="艾宾浩斯记忆法" desc="按遗忘曲线智能安排复习" value={settings.ebbinghaus} onChange={v => { setSettings(s => ({ ...s, ebbinghaus: v })); saveSettings({ ...settings, ebbinghaus: v }); }} />
             <ToggleSwitch label="答题后显示全部考点" desc="关闭时仅显示其他选项单词的中文对照；开启后展示该单词全部考点、搭配、词族与例句" value={settings.answerFullPoints} onChange={v => { setSettings(s => ({ ...s, answerFullPoints: v })); saveSettings({ ...settings, answerFullPoints: v }); }} />
             <ToggleSwitch label="优先背诵高频词" desc="按高考真题考频分档推进：高频 → 中频 → 低频，同档内按出现次数降序" value={settings.freqFirst} onChange={v => { setSettings(s => ({ ...s, freqFirst: v })); saveSettings({ ...settings, freqFirst: v }); }} />
@@ -9667,9 +9877,17 @@ function App() {
             /* v2.79.0：网页版首屏会先出界面，词库数据在后台下载，这里给个明确的等待提示 */
             <div className="empty">词库加载中…<br />首次打开需要下载词库数据，请稍等 1~2 秒。</div>
           ) : (
-            <div className="empty">{practiceMode === 'sentence'
-              ? '当前词库没有可用的真题/双语例句。例句语境模式建议切换到「近五年真题高频词」，或在其他词库中挑选带例句的单词。'
-              : '当前筛选下没有内容，请切换词库或分类。'}</div>
+            <ByyEmptyState
+              title={practiceMode === 'sentence' ? '当前词库暂无可用例句' : '当前筛选下没有可练习内容'}
+              hint={practiceMode === 'sentence'
+                ? '例句语境模式建议切换到「近五年真题高频词」，或在其他词库中挑选带例句的单词。'
+                : '可重置筛选条件后继续练习，已学进度不会丢失。'}
+              actionText="重置筛选"
+              onAction={() => {
+                setTypeFilter('全部'); setIndex(0);
+                if (practiceMode === 'sentence') setPracticeMode('en-to-cn');
+              }}
+            />
           )}
         </section>
       )}
@@ -9739,10 +9957,18 @@ function App() {
                       {listenCurrent.pos ? <span className="listenPosTag">{listenCurrent.pos}</span> : null}
                     </div>
                     <div className="listenMeaning"><Meanings text={listenCurrent.meaning} term={listenCurrent.term} pos={listenCurrent.pos} full={listenCurrent.meaningFull || listenCurrent.meaning} /></div>
+                    <div className="listenMasteryRow" role="group" aria-label="听读掌握度标记">
+                      <button type="button" className="byyMasteryBtn known" onClick={() => markListenMastery(listenCurrent, 'known')}>认识</button>
+                      <button type="button" className="byyMasteryBtn vague" onClick={() => markListenMastery(listenCurrent, 'vague')}>模糊</button>
+                      <button type="button" className="byyMasteryBtn unknown" onClick={() => markListenMastery(listenCurrent, 'unknown')}>不认识</button>
+                    </div>
                   </React.Fragment>
                 ) : (
                   <div className="listenEmpty">
-                    {listenStats.total === 0 ? '当前词库没有单词' : (listenFilter === 'only' ? '还没有标记为已掌握的单词' : '没有可播放的单词')}
+                    <div>{listenStats.total === 0 ? '当前词库没有单词' : (listenFilter === 'only' ? '还没有标记为已掌握的单词' : '没有可播放的单词')}</div>
+                    {(listenFilter !== 'all' || listenBookIds.length > 0) && (
+                      <button type="button" className="byyResetBtn" onClick={() => changeListenFilter('all')}>重置筛选</button>
+                    )}
                   </div>
                 )}
               </div>
@@ -10030,9 +10256,12 @@ function App() {
               !search || `${item.term}${item.meaning}${item.pos}`.toLowerCase().includes(search.toLowerCase())
             );
             if (filteredWrong.length === 0) return (
-              <div className="empty" style={{ marginTop: 16 }}>
-                {search ? '没有找到匹配的错词' : '还没有错词，继续加油！'}
-              </div>
+              <ByyEmptyState
+                title={search ? '没有找到匹配的错词' : BYY_WRONG_EMPTY.title}
+                hint={search ? '换个关键词试试，或重置筛选条件。' : BYY_WRONG_EMPTY.hint}
+                actionText={search ? '重置筛选' : BYY_WRONG_EMPTY.btn}
+                onAction={() => { if (search) setSearch(''); else setSection('learn'); }}
+              />
             );
             return (
             <div className="list">
@@ -11561,7 +11790,10 @@ function App() {
                       <p style={{ margin: '8px 0 0', fontSize: 12.5, color: '#ea580c', lineHeight: 1.6 }}>{updateInfo.pkgHint}</p>
                     ) : null}
                     <button className="primary" onClick={applyUpdate} disabled={updateInfo.updating || inAppDownloading} style={{ marginTop: 8 }}>
-                      {inAppDownloading ? `下载中 ${apkDownloadProgress}%` : (updateInfo.updating ? '更新中...' : (updateInfo.pkgOutdated ? `安装新版安装包 v${updateInfo.version}` : '立即更新'))}
+                      {inAppDownloading ? `下载中 ${apkDownloadProgress}%`
+                        : (updateInfo.updating ? '更新中...'
+                        : (updateInfo.usable === false ? '打开下载页（安装包尚未就绪）'
+                        : (updateInfo.pkgOutdated ? `安装新版安装包 v${updateInfo.version}` : '立即更新')))}
                     </button>
                     <button className="smallBtn" style={{ marginTop: 8 }}
                       onClick={() => {
@@ -11587,6 +11819,20 @@ function App() {
             {cloudStatus && <p className="status" style={{ marginTop: 8, maxHeight: 120, overflowY: 'auto' }}>{cloudStatus}</p>}
           </div>
           ) : null}
+
+          {/* v3.9.0：结构化更新失败提示（区分网络/清单/下载/校验/权限/安装） */}
+          {updateFailure && (
+            <div className="byyErrorState" role="alert">
+              <div className="byyErrorTitle">❌ {updateFailure.title}</div>
+              <div className="byyErrorHint">{updateFailure.hint}</div>
+              <div className="byyErrorActions">
+                <button type="button" className="smallBtn" onClick={() => { setUpdateFailure(null); checkCloudUpdate(false); }}>重试</button>
+                <button type="button" className="smallBtn" onClick={() => {
+                  window.open('https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/update.html', '_blank');
+                }}>官网下载</button>
+              </div>
+            </div>
+          )}
 
           {/* 浏览器下载回退（更新检查所有线路失败时显示） */}
           {showBrowserFallback && (
@@ -12235,6 +12481,11 @@ function App() {
           );
         })}
       </nav>
+      {/* v3.9.0：新手引导与页面内提示（不阻塞学习、更新与播放控制） */}
+      <Suspense fallback={null}>
+        <ByyOnboarding onGo={function (s) { if (s) setSection(s); }} />
+        {section === 'listen' && <ByyTip tipId="listen" />}
+      </Suspense>
     </div>
   );
 }

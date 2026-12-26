@@ -1152,21 +1152,15 @@ public class PlayerService extends MediaBrowserService {
             if (art != null && !art.isRecycled()) nb.setLargeIcon(art);
         } catch (Throwable ignored) {}
 
+        // v3.9.0：前台服务通知仅作后台保活，不放播放控制按钮；
+        // 播放/暂停/上下曲统一交由系统「正在播放」与蓝牙 AVRCP 通过 mSession 回调触发。
+        // 保留 CATEGORY_TRANSPORT + MediaStyle.setMediaSession，确保系统媒体会话识别。
         try {
-            nb.addAction(new Notification.Action(android.R.drawable.ic_media_previous, "上一词",
-                    mediaPendingIntent("previoustrack", 11)));
-            nb.addAction(new Notification.Action(
-                    mPaused ? android.R.drawable.ic_media_play : android.R.drawable.ic_media_pause,
-                    mPaused ? "播放" : "暂停",
-                    mediaPendingIntent("playpause", 12)));
-            nb.addAction(new Notification.Action(android.R.drawable.ic_media_next, "下一词",
-                    mediaPendingIntent("nexttrack", 13)));
             Notification.MediaStyle style = new Notification.MediaStyle();
             if (mSession != null) style.setMediaSession(mSession.getSessionToken());
-            style.setShowActionsInCompactView(0, 1, 2);
             nb.setStyle(style);
         } catch (Throwable e) {
-            Log.w(TAG, "notification actions unavailable", e);
+            Log.w(TAG, "media style unavailable", e);
         }
         return nb.build();
     }

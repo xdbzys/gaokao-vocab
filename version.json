@@ -1,11 +1,11 @@
 {
-  "version": "3.8.2",
-  "versionCode": 386,
+  "version": "3.9.0",
+  "versionCode": 390,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4757716,
-  "apkSha256": "4b7ee60d6d3716be45b3bc41f296b5a3b794292d2afdeed939208a9d2ff4a8b4",
-  "changelog": "【v3.8.2】底部导航重做 · M3 贴边伸缩标签\n· 重做 · 参考 Material 3 Expressive 与主流移动端导航：改为贴边不透明底座，去除悬浮玻璃与大块实心高亮\n· 优化 · 7 个标签常显可辨识，选中胶囊按标签宽度伸缩并平滑滑动，图标上跳加粗、标签弹性放大\n· 新增 · 错词本数量徽标与点击涟漪"
+  "apkSize": 4708994,
+  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
+  "changelog": "【v3.9.0】更新链路修复 · 听读深度优化 · 设计令牌与引导\n· 修复 · 应用内下载增加 usable 检查：apkSize=0 或 apkSha256 为空时不再下载，降级打开下载页并提示「安装包尚未就绪」\n· 修复 · 网页版更新判定改用已应用网页版本码 WEB_APPLIED_VERSION_CODE，不再反复提示有新版本\n· 修复 · 更新失败结构化分类：区分网络不可达、清单校验失败、下载失败、校验失败、无安装权限、安装失败\n· 听读 · 前台服务通知不再放控制按钮，播放控制统一归系统「正在播放」与蓝牙 AVRCP；保留后台保活与锁屏播放\n· 听读 · 系统语音自然度优化：语速 0.9–1.1、语调 0.8–1.2、分句韵律停顿与 ±2% 抖动，并预留离线神经 TTS 引擎接口\n· 听读 · 新增「认识/模糊/不认识」标记，直接写入掌握进度、错词本与今日统计，不重复计入题量\n· 界面 · 新增 --byy-* 全局设计令牌、深色模式与字号调节，补齐空态/重置筛选/新手引导，底部导航保持不变\n· 作者端 · CI 新增 apkSize 与 apkSha256 发布门禁，禁止异常清单进入 Release"
 }
