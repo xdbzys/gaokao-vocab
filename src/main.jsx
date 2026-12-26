@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 384;
+const APP_VERSION_CODE = 385;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5599,20 +5599,6 @@ function App() {
   const tabBtnRefs = useRef({});
   const [tabIndicator, setTabIndicator] = useState({ x: 0, w: 0, ready: false });
   useEffect(() => () => { if (tabPulseTimer.current) clearTimeout(tabPulseTimer.current); }, []);
-  useLayoutEffect(() => {
-    function measureTabIndicator() {
-      const btn = tabBtnRefs.current[section];
-      if (!btn) return;
-      const label = btn.querySelector('.tabLabel');
-      const labelW = label ? label.offsetWidth : 20;
-      const w = Math.round(Math.max(42, Math.min(btn.offsetWidth - 2, labelW * 1.1 + 24)));
-      const x = Math.round(btn.offsetLeft + (btn.offsetWidth - w) / 2);
-      setTabIndicator({ x: x, w: w, ready: true });
-    }
-    measureTabIndicator();
-    window.addEventListener('resize', measureTabIndicator);
-    return function () { window.removeEventListener('resize', measureTabIndicator); };
-  }, [section, settingsPageOpen]);
   // 供原生判断"是否正忙"：听读播放中时热更新延后到下次启动，避免播放被打断
   useEffect(() => {
     try { window.__listenBusy = function () { return !!listenPlayingRef.current; }; } catch (e) {}
@@ -5999,6 +5985,21 @@ function App() {
   // 而 TABS 初始化校验只认 7 个 tab。这里用独立布尔状态，且不做持久化，
   // 保证每次回到「我的」页都是干净的简介，而不是莫名停在设置页。
   const [settingsPageOpen, setSettingsPageOpen] = useState(false);
+  // v3.8.2：底部导航胶囊按当前标签字数伸缩；放在 settingsPageOpen 声明之后，避免打包后 TDZ
+  useLayoutEffect(() => {
+    function measureTabIndicator() {
+      const btn = tabBtnRefs.current[section];
+      if (!btn || !btn.offsetWidth) return;
+      const label = btn.querySelector('.tabLabel');
+      const labelW = label ? label.offsetWidth : 20;
+      const w = Math.round(Math.max(42, Math.min(btn.offsetWidth - 2, labelW * 1.1 + 24)));
+      const x = Math.round(btn.offsetLeft + (btn.offsetWidth - w) / 2);
+      setTabIndicator({ x: x, w: w, ready: true });
+    }
+    measureTabIndicator();
+    window.addEventListener('resize', measureTabIndicator);
+    return function () { window.removeEventListener('resize', measureTabIndicator); };
+  }, [section, settingsPageOpen]);
   const [reviewDate, setReviewDate] = useState(getToday());
   const [reviewMode, setReviewMode] = useState('list'); // 'list' or 'practice'
   const [reviewIndex, setReviewIndex] = useState(0);
