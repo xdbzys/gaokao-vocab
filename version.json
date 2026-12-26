@@ -1,11 +1,11 @@
 {
-  "version": "3.8.0",
-  "versionCode": 381,
+  "version": "3.8.1",
+  "versionCode": 382,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4756221,
-  "apkSha256": "ffc85f51d1aab1bcb5d3bf2abe0226a5efe61f38c3bcb3f304a301fc66655e51",
-  "changelog": "【v3.8.0】提醒 · 桌面小组件 · 每日目标\n· 新增 · 每日定时提醒背单词：设置里开启并选时间，到点推送系统通知（可测试、可关闭），开机后自动恢复\n· 新增 · 桌面小组件：添加「背单词进度」小组件，桌面直接看今日已背/目标、完成率与连续天数，点击直达应用\n· 新增 · 每日背单词数改为档位快捷选择（10/2"
+  "apkSize": 4708994,
+  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
+  "changelog": "【v3.8.1】底部导航伸缩标签\n· 优化 · 底部导航改为弹性伸缩标签：选中项平滑展开显示图标与文字，其余收缩为紧凑图标，切换时带回弹过渡\n· 新增 · 点击脉冲动态效果：高光扫过、图标弹跳与选中胶囊顶部微光条，按压即时回弹反馈\n· 优化 · 全宽度自适应（320/360/390/480px），窄屏不再挤压文字；适配护眼模式与系统减弱动效"
 }
