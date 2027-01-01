@@ -4421,6 +4421,7 @@ html[data-theme="dark"] .tabbar button.active{color:#fff}
 
 /* ===== v3.9.0：听读掌握度标记（≥44px 热区，文字+弱背景双通道） ===== */
 .listenMasteryRow{display:flex;gap:8px;margin-top:10px}
+.reciteMasteryRow{display:flex;gap:var(--byy-space-2);margin:10px 0 8px}
 .byyMasteryBtn{flex:1;min-height:44px;border-radius:var(--byy-radius-sm);font-size:var(--byy-font-sm);font-weight:700;cursor:pointer;border:1px solid transparent;transition:transform .15s ease,filter .15s ease}
 .byyMasteryBtn:active{transform:scale(.96)}
 .byyMasteryBtn.known{background:rgba(22,163,74,.12);color:var(--byy-success);border-color:rgba(22,163,74,.28)}

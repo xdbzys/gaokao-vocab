@@ -148,7 +148,7 @@ public class PlayerService extends MediaBrowserService {
     // v3.9.1：媒体控制去重（通知按钮 / MediaSession 回调 / 广播可能双路送入）
     private static long sLastMediaAt = 0L;
     private static String sLastMediaName = "";
-    private static volatile PlayerService sInst = null;
+    public static volatile PlayerService sInst = null;
 
     private MediaPlayer mPlayer;
     private MediaSession mSession;
@@ -506,6 +506,16 @@ public class PlayerService extends MediaBrowserService {
             try {
                 android.graphics.Bitmap art = albumArt();
                 if (art != null && !art.isRecycled()) d.setIconBitmap(art);
+            } catch (Throwable ignored) {}
+            // v3.9.2：把 sessionToken 挂到根项 extras，SystemUI / Android Auto / Wear OS
+            // 据此把浏览器根项与可控制会话绑定，避免系统只看到「可浏览」却无法播控。
+            try {
+                if (mSession != null) {
+                    Bundle extras = new Bundle();
+                    extras.putParcelable("android.media.browse.extra.MEDIA_SESSION_TOKEN",
+                            mSession.getSessionToken());
+                    d.setExtras(extras);
+                }
             } catch (Throwable ignored) {}
             items.add(new MediaBrowser.MediaItem(d.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
         } catch (Throwable ignored) {}
@@ -883,6 +893,11 @@ public class PlayerService extends MediaBrowserService {
      * 所有控制入口（通知按钮、锁屏、蓝牙 AVRCP、MediaSession.Callback、耳机拔出）
      * 统一收敛于此，保证 WebView 后台冻结时仍可在原生层完成播放/暂停/切句/停止。
      */
+    /** v3.9.2：媒体按键直投入口，避免经 startForegroundService 二次跳转或被 ROM 拦截 */
+    public void handleMediaAction(String a) {
+        mediaAction(a);
+    }
+
     private void mediaAction(String a) {
         if (a == null || a.length() == 0) a = "playpause";
         synchronized (PlayerService.class) {
@@ -1095,6 +1110,18 @@ public class PlayerService extends MediaBrowserService {
             mSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                     | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
             mSession.setCallback(new MediaSession.Callback() {
+                // v3.9.2：active 会话会拦截耳机 / 蓝牙 / 锁屏的 MEDIA_BUTTON 广播，
+                // 若不重写此方法，系统直接把 HEADSETHOOK 映射成 onPlay/onPause，
+                // MediaButtonReceiver 里的双击下一句 / 长按上一句逻辑永远不会执行。
+                @Override
+                public boolean onMediaButtonEvent(Intent mediaButtonEvent) {
+                    try {
+                        return MediaButtonReceiver.handleMediaButton(PlayerService.this, mediaButtonEvent);
+                    } catch (Throwable ignored) {
+                        return false;
+                    }
+                }
+
                 @Override public void onPlay() { mediaAction("play"); }
 
                 @Override public void onPause() { mediaAction("pause"); }
@@ -1135,6 +1162,8 @@ public class PlayerService extends MediaBrowserService {
             // v2.99.0：向 MediaBrowserService 注册会话 token，外部客户端据此连接控制
             try { setSessionToken(mSession.getSessionToken()); } catch (Throwable ignored) {}
             mSession.setActive(true);
+            // v3.9.2：会话创建即认领媒体按钮接收者，保证首次起播就能被耳机 / 车机 / 系统识别
+            claimMediaButton();
         } catch (Throwable e) {
             Log.w(TAG, "MediaSession unavailable", e);
             mSession = null;
@@ -1273,6 +1302,10 @@ public class PlayerService extends MediaBrowserService {
         i.putExtra(EXTRA_MEDIA_ACTION, action);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        // v3.9.2：通知按钮统一以前台服务 PendingIntent 投递，国产 ROM 后台点击不被拦截
+        if (Build.VERSION.SDK_INT >= 26) {
+            return PendingIntent.getForegroundService(this, reqCode, i, flags);
+        }
         return PendingIntent.getService(this, reqCode, i, flags);
     }
 

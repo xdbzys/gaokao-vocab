@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.9.1';
+const APP_VERSION = '3.9.2';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 391;
+const APP_VERSION_CODE = 392;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -2559,19 +2559,31 @@ function saveReviewSchedule(s) {
   try { localStorage.setItem(EB_KEY, JSON.stringify(s)); } catch (e) {}
 }
 const _reviewSchedule = loadReviewSchedule();
-function recordEbbinghaus(term, correct) {
+// v3.9.2：背诵三档自评复用同一张复习调度表（认识 / 模糊 / 不认识）
+// level 缺省时保持旧选择题行为（correct=true 升一级，false 重置）。
+function recordEbbinghaus(term, correct, level) {
   const k = termKey(term);
   const cur = _reviewSchedule[k] || { l: 0, d: 0 };
-  if (correct) {
-    const l = Math.min((cur.l || 0) + 1, EB_INTERVALS.length - 1);
-    cur.l = l;
-    cur.d = Date.now() + EB_INTERVALS[l];
+  let l;
+  if (level === 'known' || (level == null && correct)) {
+    l = Math.min((cur.l || 0) + 1, EB_INTERVALS.length - 1);
+  } else if (level === 'vague') {
+    l = Math.min(Math.max(cur.l || 0, 0), 1);
   } else {
-    cur.l = 0;
-    cur.d = Date.now() + EB_INTERVALS[0];
+    l = 0;
   }
+  cur.l = l;
+  cur.d = Date.now() + EB_INTERVALS[l];
+  cur.level = level || (correct ? 'known' : 'unknown');
   _reviewSchedule[k] = cur;
   saveReviewSchedule(_reviewSchedule);
+  return cur.d;
+}
+function formatReviewDelay(ts) {
+  const ms = Math.max(0, (ts || 0) - Date.now());
+  if (ms < 60 * 60 * 1000) return Math.max(1, Math.ceil(ms / (60 * 1000))) + ' 分钟后';
+  if (ms < 24 * 60 * 60 * 1000) return Math.max(1, Math.round(ms / (60 * 60 * 1000))) + ' 小时后';
+  return Math.max(1, Math.round(ms / (24 * 60 * 60 * 1000))) + ' 天后';
 }
 // 排序键：到期时间越早（含新词 d=0）越靠前
 function ebSortKey(item) {
@@ -6570,31 +6582,8 @@ function App() {
     return () => clearTimeout(timer);
   }, [listenIndex, listenShowPL]);
 
-  // v3.9.0：听读与学习闭环联动 —— 听读中标记「认识/模糊/不认识」同步写入
-  // 学习进度、错词本与今日统计；同词同级不重复计入题量，切后台/刷新均从 localStorage 恢复。
-  const listenMarkedRef = useRef({});
-  const markListenMastery = function (item, level) {
-    if (!item || !item.term) return;
-    const key = termKey(item.term);
-    const prevLevel = listenMarkedRef.current[key] || '';
-    const next = { ...progressRef.current };
-    if (level === 'known') {
-      next[key] = 'mastered';
-      const old = (wrongWords || []).find(w => termKey(w.term) === key);
-      if (old) removeWrongWord(old.id);
-    } else {
-      if (next[key] === 'mastered') delete next[key];
-      addWrongWord(item);
-    }
-    progressRef.current = next;
-    saveProgress(next);
-    setProgress(next);
-    if (prevLevel !== level) {
-      recordStudy(item);
-      listenMarkedRef.current[key] = level;
-    }
-    appTip(level === 'known' ? '已标记为认识并更新掌握进度' : '已加入错词本，后续优先复习', '听读学习');
-  };
+  // v3.9.2：「认识 / 模糊 / 不认识」属于背诵自评，已从听读页移除；
+  // 听读与学习闭环的联动通过词库来源（新词 / 待复习 / 错词本）、掌握筛选与播放进度实现。
 
   const changeListenFilter = function (v) {
     if (listenPlayingRef.current) stopListenPlayback();
@@ -7904,6 +7893,40 @@ function App() {
     progressRef.current = next;
     saveProgress(next); // 同步保存
     setProgress(next);
+  }
+
+  // v3.9.2：背诵页三档自评（认识 / 模糊 / 不认识）→ 掌握度、错词本、艾宾浩斯复习调度、今日统计
+  // 仅用于背诵；听读页不提供掌握度判定，避免把「磨耳朵输入」与「主动回忆输出」混为一谈。
+  const reciteRatedRef = useRef('');
+  function rateReciteMastery(level) {
+    const c = displayCurrent;
+    if (!c || !c.term) return;
+    const key = termKey(c.term);
+    const mark = index + ':' + key + ':' + level;
+    if (reciteRatedRef.current === mark) return;
+    reciteRatedRef.current = mark;
+    const right = practiceMode === 'cn-to-en' ? c.term : quizAnswer(c);
+    const isCorrect = !!selected && selected === right;
+    const next = { ...progressRef.current };
+    if (level === 'known') {
+      // 选择题答错时即使自评「认识」也不直接移除错词，只提升复习等级，防止误点漏词
+      if (isCorrect || practiceMode === 'flashcard' || !selected) next[key] = 'mastered';
+      else delete next[key];
+      if (isCorrect) {
+        const old = (wrongWords || []).find(w => termKey(w.term) === key);
+        if (old) removeWrongWord(old.id);
+      }
+    } else {
+      delete next[key];
+      addWrongWord(c);
+    }
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
+    const due = recordEbbinghaus(c.term, isCorrect, level);
+    recordStudy(c);
+    const label = level === 'known' ? '认识' : (level === 'vague' ? '模糊' : '不认识');
+    appTip('已标记「' + label + '」· 下次复习：' + formatReviewDelay(due), '背诵自评');
   }
 
   // 自动保存进度到 localStorage
@@ -9919,6 +9942,12 @@ function App() {
                       );
                     })}</div>
                   )}
+                  {/* v3.9.2：背诵自评三档（认识 / 模糊 / 不认识）→ 驱动复习间隔与错词本 */}
+                  <div className="reciteMasteryRow" role="group" aria-label="背诵掌握度自评">
+                    <button type="button" className="byyMasteryBtn known" onClick={() => rateReciteMastery('known')}>认识</button>
+                    <button type="button" className="byyMasteryBtn vague" onClick={() => rateReciteMastery('vague')}>模糊</button>
+                    <button type="button" className="byyMasteryBtn unknown" onClick={() => rateReciteMastery('unknown')}>不认识</button>
+                  </div>
                   <div className="answerActions">
                     <button className="masterBtn" onClick={() => toggleProgress(displayCurrent)}>
                       {progress[termKey(displayCurrent.term)] === 'mastered' ? '取消掌握' : '标记掌握'}
@@ -10034,11 +10063,6 @@ function App() {
                       {listenCurrent.pos ? <span className="listenPosTag">{listenCurrent.pos}</span> : null}
                     </div>
                     <div className="listenMeaning"><Meanings text={listenCurrent.meaning} term={listenCurrent.term} pos={listenCurrent.pos} full={listenCurrent.meaningFull || listenCurrent.meaning} /></div>
-                    <div className="listenMasteryRow" role="group" aria-label="听读掌握度标记">
-                      <button type="button" className="byyMasteryBtn known" onClick={() => markListenMastery(listenCurrent, 'known')}>认识</button>
-                      <button type="button" className="byyMasteryBtn vague" onClick={() => markListenMastery(listenCurrent, 'vague')}>模糊</button>
-                      <button type="button" className="byyMasteryBtn unknown" onClick={() => markListenMastery(listenCurrent, 'unknown')}>不认识</button>
-                    </div>
                   </React.Fragment>
                 ) : (
                   <div className="listenEmpty">
