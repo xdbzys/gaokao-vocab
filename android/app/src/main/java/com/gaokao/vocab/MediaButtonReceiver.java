@@ -3,42 +3,48 @@ package com.gaokao.vocab;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 
 /**
- * v3.0.0：媒体按钮（耳机 / 蓝牙 / 车机 播放·暂停·上一曲·下一曲）广播接收器。
+ * 媒体按钮 / 耳机拔出接收器（v3.9.1 音乐软件式控制改造）
  *
- * 系统控制中心与各 ROM 的「正在播放」会把声明了 MEDIA_BUTTON 的组件视为
- * 可唤醒的媒体播放者。效果：息屏时按耳机播放键能拉起 PlayerService 续播，
- * 并在系统侧登记本 App 为最近媒体按钮接收者（与网易云/系统音乐软件一致）。
+ * 1. ACTION_AUDIO_BECOMING_NOISY：耳机 / 蓝牙拔出 → 立即原生暂停（不依赖 WebView）。
+ * 2. ACTION_MEDIA_BUTTON：
+ *    - 标准 AVRCP 键（NEXT / PREVIOUS / PLAY / PAUSE / STOP）立即直达 PlayerService；
+ *    - HEADSETHOOK / PLAY_PAUSE 按「单击 → 播放/暂停、双击 → 下一句、长按 → 上一句」判定，
+ *      基于 ACTION_UP 时长 + 双击窗口，避免单击与长按互相误触发；
+ *    - 250ms 同类指令去重，规避 MediaSession 回调与广播双路导致的「一次点击触发两次」。
  */
 public class MediaButtonReceiver extends BroadcastReceiver {
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (intent == null) return;
-        if (!Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction())) return;
-        KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
-        if (key == null || key.getAction() != KeyEvent.ACTION_DOWN) return;
+    private static final long DOUBLE_TAP_MS = 350L;
+    private static final long LONG_PRESS_MS = 650L;
+    private static final long DEDUP_MS = 250L;
+    private static final long DOWN_FALLBACK_MS = 1200L;
 
-        // 注意：Android 里 KEYCODE_MEDIA_PLAY(85) == KEYCODE_MEDIA_PLAY_PAUSE(85)、
-        // KEYCODE_MEDIA_PAUSE(86) == KEYCODE_MEDIA_STOP(86)，不能用 switch（重复 case 编译失败），
-        // 必须用 if / else。
-        int code = key.getKeyCode();
-        String action;
-        if (code == KeyEvent.KEYCODE_MEDIA_NEXT) {
-            action = "nexttrack";
-        } else if (code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
-            action = "previoustrack";
-        } else if (code == KeyEvent.KEYCODE_HEADSETHOOK
-                || code == KeyEvent.KEYCODE_MEDIA_PLAY
-                || code == KeyEvent.KEYCODE_MEDIA_PAUSE
-                || code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
-                || code == KeyEvent.KEYCODE_MEDIA_STOP) {
-            // PLAY / PAUSE / PLAY_PAUSE / STOP / 线控 Hook 都当作播放/暂停切换，
-            // 由 PlayerService 的 playpause 分支根据实际状态决定播放还是暂停。
-            action = "playpause";
-        } else {
-            return;
+    private static final Object LOCK = new Object();
+    private static final Handler H = new Handler(Looper.getMainLooper());
+
+    private static long sHookDownAt = 0L;
+    private static long sHookUpAt = 0L;
+    private static Runnable sSingleTapTask = null;
+    private static Runnable sDownFallbackTask = null;
+    private static String sLastSentAction = "";
+    private static long sLastSentAt = 0L;
+
+    private static void cancelPendingLocked() {
+        if (sSingleTapTask != null) { H.removeCallbacks(sSingleTapTask); sSingleTapTask = null; }
+        if (sDownFallbackTask != null) { H.removeCallbacks(sDownFallbackTask); sDownFallbackTask = null; }
+    }
+
+    private static void sendAction(Context context, final String action) {
+        synchronized (LOCK) {
+            long now = SystemClock.elapsedRealtime();
+            if (action.equals(sLastSentAction) && now - sLastSentAt < DEDUP_MS) return;
+            sLastSentAction = action;
+            sLastSentAt = now;
         }
         try {
             Intent i = new Intent(context, PlayerService.class);
@@ -50,5 +56,94 @@ public class MediaButtonReceiver extends BroadcastReceiver {
                 context.startService(i);
             }
         } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (context == null || intent == null) return;
+        String act = intent.getAction();
+        if (Intent.ACTION_AUDIO_BECOMING_NOISY.equals(act)) {
+            synchronized (LOCK) { cancelPendingLocked(); }
+            sendAction(context, "headset_unplugged");
+            return;
+        }
+        if (!Intent.ACTION_MEDIA_BUTTON.equals(act)) return;
+        KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+        if (key == null) return;
+
+        int code = key.getKeyCode();
+        int keyAction = key.getAction();
+        long now = SystemClock.elapsedRealtime();
+
+        // 标准 AVRCP 按键：DOWN 立即执行；忽略自动重复，防止连发切很多句
+        if (code == KeyEvent.KEYCODE_MEDIA_NEXT
+                || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                || code == KeyEvent.KEYCODE_MEDIA_PLAY
+                || code == KeyEvent.KEYCODE_MEDIA_PAUSE
+                || code == KeyEvent.KEYCODE_MEDIA_STOP) {
+            if (keyAction != KeyEvent.ACTION_DOWN || key.getRepeatCount() > 0) return;
+            String a;
+            if (code == KeyEvent.KEYCODE_MEDIA_NEXT) a = "nexttrack";
+            else if (code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) a = "previoustrack";
+            else if (code == KeyEvent.KEYCODE_MEDIA_STOP) a = "stop";
+            else if (code == KeyEvent.KEYCODE_MEDIA_PLAY) a = "play";
+            else a = "pause";
+            synchronized (LOCK) { cancelPendingLocked(); }
+            sendAction(context, a);
+            return;
+        }
+
+        // 线控 / 播放暂停键：单击、双击、长按判定
+        if (code != KeyEvent.KEYCODE_HEADSETHOOK && code != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return;
+        final Context ctx = context.getApplicationContext();
+        synchronized (LOCK) {
+            if (keyAction == KeyEvent.ACTION_DOWN) {
+                if (key.getRepeatCount() > 0) {
+                    // 长按自动重复：撤销待执行的单击，交由 UP 时长判定
+                    cancelPendingLocked();
+                    return;
+                }
+                sHookDownAt = now;
+                if (sDownFallbackTask != null) H.removeCallbacks(sDownFallbackTask);
+                // 个别蓝牙耳机只发 DOWN 不发 UP：1.2s 兜底按单击播放/暂停
+                sDownFallbackTask = new Runnable() {
+                    @Override public void run() {
+                        synchronized (LOCK) {
+                            if (sDownFallbackTask == this) sDownFallbackTask = null;
+                            if (sHookDownAt == 0L) return;
+                            sHookDownAt = 0L;
+                            cancelPendingLocked();
+                        }
+                        sendAction(ctx, "playpause");
+                    }
+                };
+                H.postDelayed(sDownFallbackTask, DOWN_FALLBACK_MS);
+                return;
+            }
+            if (keyAction != KeyEvent.ACTION_UP) return;
+            cancelPendingLocked();
+            long held = (sHookDownAt > 0L) ? (now - sHookDownAt) : 0L;
+            sHookDownAt = 0L;
+            if (held >= LONG_PRESS_MS) {
+                sHookUpAt = 0L;
+                sendAction(ctx, "previoustrack");
+                return;
+            }
+            if (sHookUpAt > 0L && now - sHookUpAt <= DOUBLE_TAP_MS) {
+                sHookUpAt = 0L;
+                sendAction(ctx, "nexttrack");
+                return;
+            }
+            sHookUpAt = now;
+            sSingleTapTask = new Runnable() {
+                @Override public void run() {
+                    synchronized (LOCK) {
+                        if (sSingleTapTask == this) sSingleTapTask = null;
+                    }
+                    sendAction(ctx, "playpause");
+                }
+            };
+            H.postDelayed(sSingleTapTask, DOUBLE_TAP_MS);
+        }
     }
 }

@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.9.1';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 390;
+const APP_VERSION_CODE = 391;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5120,6 +5120,9 @@ async function playListenItemAsync(item, cfg, token, tokenRef) {
   try {
     if (window.NativePlayer && window.NativePlayer.setMeta) {
       window.NativePlayer.setMeta(enText, (_zhAlbumText(zhText) || _zhSpeechText(zhText)) || '高考词汇', '背群英 · 听读');
+      if (typeof window.NativePlayer.updateMetadata === 'function') {
+        window.NativePlayer.updateMetadata(enText, (_zhAlbumText(zhText) || _zhSpeechText(zhText)) || '高考词汇');
+      }
     } else if (window.NativePlayer && window.NativePlayer.setTitle) {
       window.NativePlayer.setTitle(enText + ' · ' + (_zhSpeechText(zhText) || ''));
     }
@@ -6665,7 +6668,7 @@ function App() {
   // v2.65.0：构建「整库专辑」JSON，交给原生合成单一音频文件后连续播放。
   // 与 PlayerService.startAlbumFile 的契约：{ album, rate, loop, words:[{ word, meaning, enUrl, zhText }] }
   // zhText 用 _zhAlbumText 精简为高考高频释义（前 1~2 个），缩短整库时长
-  function buildAlbumJson(queue, cfg, albumName) {
+  function buildAlbumJson(queue, cfg, albumName, startIdx) {
     var rate = (cfg && cfg.rate) ? cfg.rate : 1;
     var words = [];
     for (var i = 0; i < queue.length; i++) {
@@ -6694,6 +6697,7 @@ function App() {
       wordGapMs: Math.round((cfg && cfg.wordGap != null ? cfg.wordGap : 2) * 1000),
       zhSource: (cfg && (cfg.zhSource === 'net' || cfg.zhSource === 'system')) ? cfg.zhSource : 'auto',
       zhVoice: (cfg && cfg.zhVoice != null) ? cfg.zhVoice : 0,
+      index: Math.max(0, Math.min(words.length - 1, startIdx || 0)),
       words: words
     });
   }
@@ -6721,7 +6725,7 @@ function App() {
       try {
         var aCfg = listenCfgRef.current;
         var aName = (typeof listenActiveBook !== 'undefined' && listenActiveBook && listenActiveBook.name) ? listenActiveBook.name : '背群英 · 听读词库';
-        var albumJson = buildAlbumJson(queue, aCfg, aName);
+        var albumJson = buildAlbumJson(queue, aCfg, aName, i);
         window.__lastAlbumJson = albumJson; // 合成失败时供回退 playAlbum 使用
         window.NativePlayer.playAlbumFile(albumJson);
         // 原生接管后续整库播放；JS 不再进入逐词循环（避免与原生双路发声）
@@ -6735,7 +6739,7 @@ function App() {
       try {
         var aCfg2 = listenCfgRef.current;
         var aName2 = (typeof listenActiveBook !== 'undefined' && listenActiveBook && listenActiveBook.name) ? listenActiveBook.name : '背群英 · 听读词库';
-        window.__lastAlbumJson = buildAlbumJson(queue, aCfg2, aName2);
+        window.__lastAlbumJson = buildAlbumJson(queue, aCfg2, aName2, i);
         window.NativePlayer.playAlbum(window.__lastAlbumJson);
         return;
       } catch (e) {}
@@ -6852,6 +6856,19 @@ function App() {
     };
   }, []);
 
+  // v3.9.1：从原生拉取真实播放状态（切后台 / 锁屏恢复时对齐 UI，避免状态漂移）
+  const syncNativePlaybackState = function () {
+    try {
+      if (window.NativePlayer && typeof window.NativePlayer.notifyPlaybackState === 'function') {
+        window.NativePlayer.notifyPlaybackState();
+      }
+      if (window.NativePlayer && typeof window.NativePlayer.getPlaybackState === 'function') {
+        const raw = window.NativePlayer.getPlaybackState();
+        if (raw && window.onNativePlaybackState) window.onNativePlaybackState(raw);
+      }
+    } catch (e) {}
+  };
+
   // 修复 BUG1：切到后台 / 关闭标签页 / 页面隐藏时停止听读，
   // 解决“退出应用后仍在播放、无法停止”的问题
   useEffect(() => {
@@ -6861,6 +6878,8 @@ function App() {
         // 未启用（网页版或旧安装包）时保持旧行为，避免退出后无法停止
         const bg = listenCfgRef.current.systemPlayer !== false && listenSystemPlayerOn();
         if (listenPlayingRef.current && !bg) stopListenPlayback();
+      } else {
+        syncNativePlaybackState();
       }
     };
     const onPageHide = function () {
@@ -6891,6 +6910,45 @@ function App() {
     // window.__nativeMediaAction 就不存在 —— 原生回传的 album_index / paused /
     // resumed / album_end 全部被丢弃，表现就是「播到哪都只显示第一个词」、
     // 「通知栏按暂停，App 界面没反应」、「播完不复位」。
+    // v3.9.1：统一原生播放状态回调协议。原生是播放状态事实源，
+    // 蓝牙 / 锁屏 / 通知栏操作后由原生推送，或切后台恢复时由 JS 主动拉取。
+    try {
+      window.onNativePlaybackState = function (raw) {
+        try {
+          var st = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+          if (!st || typeof st !== 'object') return;
+          if (typeof st.index === 'number' && st.index >= 0) {
+            listenIndexRef.current = st.index;
+            try { setListenIndex(st.index); } catch (e) {}
+          }
+          if (typeof st.position === 'number') {
+            try { setListenPos(st.position); } catch (e) {}
+          }
+          if (typeof st.duration === 'number' && st.duration > 0) {
+            try { setListenDur(st.duration); } catch (e) {}
+          }
+          var isStopped = st.state === 'stopped' || st.code === 5;
+          var isPaused = !!st.paused || st.state === 'paused' || isStopped;
+          if (isStopped) {
+            listenPlayingRef.current = false;
+            listenPausedRef.current = false;
+            try { setListenPlaying(false); setListenNativePlaying(false); setListenPaused(false); } catch (e) {}
+          } else if (isPaused) {
+            if (listenPlayingRef.current && !listenPausedRef.current) {
+              listenPausedRef.current = true;
+              try { setListenPaused(true); } catch (e) {}
+            }
+          } else if (st.state === 'playing') {
+            listenPlayingRef.current = true;
+            listenPausedRef.current = false;
+            try { setListenPlaying(true); setListenNativePlaying(true); setListenPaused(false); } catch (e) {}
+          }
+          if ('mediaSession' in navigator) {
+            try { navigator.mediaSession.playbackState = isStopped || isPaused ? 'paused' : 'playing'; } catch (e) {}
+          }
+        } catch (e) {}
+      };
+    } catch (e) {}
     if ('mediaSession' in navigator) try {  /* v3.0.1：耳机控制 handler 无条件注册，不再依赖 listenCurrent */
       if (window.MediaMetadata) {
         navigator.mediaSession.metadata = new window.MediaMetadata({
@@ -6937,9 +6995,24 @@ function App() {
         } catch (e) {}
       }
     } catch (e) {}
-    // v2.61.0：原生通知栏 / 锁屏 / 耳机线控按钮回调入口（真正的暂停 / 继续）
+    // v2.61.0：原生通知栏 / 锁屏 / 耳机线控按钮回调入口（v3.9.1 统一为 onNativeMediaAction）
     try {
-      window.__nativeMediaAction = function (action) {
+      window.onNativeMediaAction = function (action, payload) {
+        // v3.9.1：原生统一播放状态快照（含 index / position / duration / paused）
+        if (typeof action === 'string' && action.indexOf('playback_state:') === 0) {
+          if (window.onNativePlaybackState) window.onNativePlaybackState(action.slice('playback_state:'.length));
+          return;
+        }
+        // v3.9.1：停止按钮 / 原生完整释放后的复位
+        if (action === 'stopped') {
+          listenPlayingRef.current = false;
+          listenPausedRef.current = false;
+          try {
+            setListenPlaying(false); setListenNativePlaying(false); setListenPaused(false);
+            setListenPos(0); setListenDur(0); setListenBuildInfo('');
+          } catch (e) {}
+          return;
+        }
         // v2.64.0：原生长期整库播放，回传当前词序号 / 播放结束，JS 同步界面
         if (typeof action === 'string' && action.indexOf('album_index:') === 0) {
           const n = parseInt(action.slice('album_index:'.length), 10);
@@ -7027,6 +7100,10 @@ function App() {
           else pauseListen();
         }
         else if (action === 'stop') stopListenPlayback();
+      };
+      // 兼容旧原生包与既有 __nativeAudioEvent 转发链路
+      window.__nativeMediaAction = function (action, payload) {
+        if (window.onNativeMediaAction) window.onNativeMediaAction(action, payload);
       };
     } catch (e) {}
   }, [listenCurrent, listenPlaying, listenPaused]);

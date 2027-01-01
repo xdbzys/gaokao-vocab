@@ -60,6 +60,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
+            <!-- v3.9.1：耳机 / 蓝牙拔出自动暂停（静态 + Service 动态双注册） -->
+            <intent-filter>
+                <action android:name="android.intent.action.AUDIO_BECOMING_NOISY" />
+            </intent-filter>
         </receiver>
 
         <!-- v3.8.0 桌面小组件：显示今日背诵进度 / 连续天数 / 提醒入口 -->

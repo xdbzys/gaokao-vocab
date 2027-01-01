@@ -512,6 +512,40 @@ public class MainActivity extends Activity {
                 try { return PlayerService.peekDuration(); } catch (Throwable ignored) { return 0; }
             }
 
+            /** v3.9.1：统一播放状态快照（JSON 字符串），JS 切后台恢复时主动拉取对齐 */
+            @JavascriptInterface
+            public String getPlaybackState() {
+                try { return PlayerService.peekPlaybackStateJson(); } catch (Throwable ignored) { return "{\"state\":\"stopped\",\"paused\":true}"; }
+            }
+
+            /** v3.9.1：仅同步队列元数据与当前索引，不重启正在播放的音频 */
+            @JavascriptInterface
+            public void updateQueue(final String json) {
+                if (json == null || json.length() == 0) return;
+                try {
+                    File f = new File(getCacheDir(), "queue_meta.json");
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                    fos.write(json.getBytes("UTF-8"));
+                    fos.close();
+                    Intent i = new Intent(MainActivity.this, PlayerService.class);
+                    i.setAction(PlayerService.ACTION_QUEUE);
+                    i.putExtra(PlayerService.EXTRA_ALBUM_PATH, f.getAbsolutePath());
+                    startServiceCompat(i);
+                } catch (Throwable ignored) {}
+            }
+
+            /** v3.9.1：同步当前词条 / 释义到锁屏与通知栏 */
+            @JavascriptInterface
+            public void updateMetadata(String title, String subtitle) {
+                sendPlayerMeta(title, subtitle, null);
+            }
+
+            /** v3.9.1：主动把原生最新播放状态推给 JS */
+            @JavascriptInterface
+            public void notifyPlaybackState() {
+                requestPlaybackStateSync();
+            }
+
             /** 下载单个 MP3 到手机「下载」目录（异步，结果回调 window.__mp3Saved(path)） */
             @JavascriptInterface
             public void downloadMp3(final String url, final String fileName) {
@@ -701,7 +735,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                     notifyJs("window.__nativeAudioEvent && window.__nativeAudioEvent('"
-                            + String.valueOf(id) + "','" + String.valueOf(type) + "')");
+                            + jsEscape(String.valueOf(id)) + "','" + jsEscape(String.valueOf(type)) + "')");
                 }
             });
         } catch (Throwable ignored) {}
@@ -1375,6 +1409,22 @@ public class MainActivity extends Activity {
             if (artist != null) i.putExtra(PlayerService.EXTRA_ARTIST, artist);
             if (album != null) i.putExtra(PlayerService.EXTRA_ALBUM, album);
             startServiceCompat(i);
+        } catch (Throwable ignored) {}
+    }
+
+    /** v3.9.1：把原生播放状态快照主动推给 JS，用于切后台 / 锁屏恢复对齐 */
+    private void requestPlaybackStateSync() {
+        try {
+            final String json = PlayerService.peekPlaybackStateJson();
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (webView == null) return;
+                    try {
+                        webView.evaluateJavascript(
+                                "window.onNativePlaybackState && window.onNativePlaybackState(" + json + ");", null);
+                    } catch (Throwable ignored) {}
+                }
+            });
         } catch (Throwable ignored) {}
     }
 
@@ -2102,6 +2152,8 @@ public class MainActivity extends Activity {
         }
         // v2.73.0：从系统安装界面返回时，比对真实安装版本，判定这次更新到底有没有生效
         checkPendingInstallResult();
+        // v3.9.1：回到前台时把原生真实播放状态同步给界面（蓝牙/锁屏期间原生可能已切句）
+        requestPlaybackStateSync();
     }
 
     @Override
