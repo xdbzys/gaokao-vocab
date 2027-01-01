@@ -1,11 +1,11 @@
 {
   "version": "3.9.3",
-  "versionCode": 393,
+  "versionCode": 394,
   "changelog": "【v3.9.3】听读系统播控修复与播放器改版\n· 听读 · 系统媒体播控修复：合并 Android 13+ 权限请求（旧版连续申请被系统丢弃，通知权限弹窗从未出现）；起播时按需申请通知权限，通知栏/锁屏/控制中心正常显示「正在播放」\n· 听读 · 通知栏 MediaStyle 紧凑视图改为 3 键（上一句/播放暂停/下一句），停止保留在展开视图；修复整库播放专辑名丢失、首帧占位标题与服务重建后的幽灵通知\n· 听读 · 媒体会话元数据与封面按需更新（不再每 500ms 重建位图），修复后台冻结/重载后的暂停状态同步；耳机支持仅发 UP 键的蓝牙设备，拔出耳机静态广播 action 修正\n· 听读 · 播放器界面改版：黑胶唱片封面 + 氛围光、可拖动进度条（松手才跳转）、独立播放控制区、网格快捷开关与定时关闭\n· 全局 · 听读页新增系统播放未开启时的可操作提示条与「开启」按钮；补齐键盘焦点样式，深色模式/护眼模式适配新播放器",
   "devNotes": "v3.4.0：①CORE_BOOK_IDS 默认四本，OPTIONAL_EXTRA_BOOK_DEFS 从 BOOK_DEFS 派生9本可选，builtInBooks 只映射核心（_allDefBooks 仍为全部建映射保证 ensureBookData 可用）。②我的页下载区 downloadOptionalBook/removeOptionalBook 复用 ensureBookData，下载状态存 OPTIONAL_EXTRA_STORAGE_KEY，启动空闲期恢复 applyNameOverride。③重命名 renameBookById：自定义存 customBooks，内置/可选存 BOOK_NAME_OVERRIDE_KEY，原地改运行时对象保持引用一致；词库管理页加重命名按钮。④删除可选词库同步清下载标记避免重启恢复。⑤后台只加载核心+已下载。验证：20项源码断言+12项流程模拟+首屏249.1KB+ES5+Chromium37+CI门禁全过。\nv3.4.1: 修复「检查不到新版本」根因。(a) 真因: CI 的 Bump 步骤只在构建工作区把版本号写入 APK/web/app-update.json，Gitee/mirror 提交步骤从未把 main.jsx 的 APP_VERSION_CODE、build.gradle 的 versionCode/versionName 提交回仓库，导致源码版本长期停在 v2.96/328、gradle 停在 286/2.74.0，与线上清单永久脱节。(b) 客户端 checkCloudUpdate 用 localCode=Math.max(APP_VERSION_CODE, nativeCode) 作基线，页面常量被抬高时会掩盖旧 APK，误判已最新；改为原生 App 只以本机安装包真实 versionCode 为基线，页面常量仅在读不到真实版本时回退。(c) 网页版更新检查增加 versionCode 数值比较，避免只比版本字符串时漏检。(d) CI mirror 步骤把 Bump 后的源码三处一并回写 master；新增 Version baseline consistency gate，源码/gradle/清单任一版本不一致即让流水线失败，从机制上杜绝复发。版本 3.4.1 / versionCode 339。",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
   "webHtmlUrl": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/web/index.html",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9"
+  "apkSize": 4777299,
+  "apkSha256": "0258af41ee77689be4f38c7bbda7d3b13a977577b28ad3beb6c934e40578e382"
 }
