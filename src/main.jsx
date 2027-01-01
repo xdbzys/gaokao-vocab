@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.9.2';
+const APP_VERSION = '3.9.3';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 392;
+const APP_VERSION_CODE = 393;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5770,6 +5770,15 @@ function App() {
   const [listenBuildInfo, setListenBuildInfo] = useState('');
   // v2.74.0：系统播放状态诊断（通知被关 / 实际使用的中文语音引擎）
   const [mediaBlocked, setMediaBlocked] = useState('');
+  const [mediaDiag, setMediaDiag] = useState(null);
+  const [seekDragging, setSeekDragging] = useState(false);
+  const [seekDraft, setSeekDraft] = useState(0);
+  const sleepTimerRef = useRef(null);
+  const [sleepTimer, setSleepTimer] = useState(0);
+  const seekDraftRef = useRef(0);
+  const seekDraggingRef = useRef(false);
+  const notifAskedRef = useRef(false);
+  const refreshMediaDiagRef = useRef(null);
   const [ttsEngine, setTtsEngine] = useState('');
   // v2.75.0 高清中文语音包状态（原生回传 zhpack:xxx）
   const [zhPack, setZhPack] = useState('');
@@ -5878,12 +5887,13 @@ function App() {
      旧实现是 4 个独立布尔，点「参数」再点「列表」会两张面板同时展开、列表被挤到参数下面，
      用户看到的是「列表在参数下面」而不是替换。现在同一时刻只允许一个面板展开，
      点另一个按钮自动关闭前一个，再点同一按钮关闭自己（同时作为退出入口）。 */
-  const [listenPanel, setListenPanel] = useState(null); // 'cfg' | 'speed' | 'pl' | 'mp3' | 'books' | null
+  const [listenPanel, setListenPanel] = useState(null); // 'cfg' | 'speed' | 'pl' | 'mp3' | 'books' | 'timer' | null
   const listenShowCfg = listenPanel === 'cfg';
   const listenShowSpeed = listenPanel === 'speed';
   const listenShowPL = listenPanel === 'pl';
   const listenShowMp3 = listenPanel === 'mp3';
   const listenShowBooks = listenPanel === 'books';
+  const listenShowTimer = listenPanel === 'timer';
   function toggleListenPanel(name) { setListenPanel(function (p) { return p === name ? null : name; }); }
   const listenTokenRef = useRef(0);          // 播放代次：自增即取消旧循环
   const listenCfgRef = useRef(listenCfg);
@@ -6707,6 +6717,8 @@ function App() {
     listenPlayingRef.current = true;
     setListenPlaying(true);
     setListenNativePlaying(true);
+    // v3.9.3：系统媒体卡片依赖通知权限（Android 13+），起播手势内按需申请，最自然
+    askNotifPermissionIfNeeded();
     // v2.65.0：APK 环境下把整库交给原生合成「单一音频文件」后连续播放——
     // 选择词库 → 整库英音 + 中文高频释义 → 一个 WAV 文件 → 像一首完整音乐一样
     // 在锁屏 / 控制中心 / 耳机线控 / 蓝牙 / 车机完整可控、可拖动进度，无需逐词切换。
@@ -6835,6 +6847,11 @@ function App() {
     if (section === 'learn' && listenPlayingRef.current) stopListenPlayback();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
+  // v3.9.3：进入听读页 / 回到前台时刷新系统通知与媒体卡片状态
+  useEffect(() => {
+    if (section === 'listen') { try { refreshMediaDiag(); } catch (e) {} }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
 
   // 离开应用/卸载时停止播放并释放常亮
   useEffect(() => {
@@ -6845,9 +6862,54 @@ function App() {
     };
   }, []);
 
+  // v3.9.3：读取原生通知/媒体会话诊断。Android 13+ 没有通知权限时系统不会显示媒体卡片，
+  // 起播时主动询问权限，页面内同时给出可点击的修复入口。
+  const refreshMediaDiag = function () {
+    try {
+      if (window.NativePlayer && typeof window.NativePlayer.mediaDiag === 'function') {
+        const raw = window.NativePlayer.mediaDiag();
+        const d = (typeof raw === 'string') ? JSON.parse(raw || '{}') : raw;
+        if (d && typeof d === 'object') {
+          setMediaDiag(d);
+          const reason = d.ok ? '' : (d.perm === false ? '未授予通知权限' : (d.notif === false ? '系统把本应用的通知关掉了' : (d.channel === false ? '「听读播放」通知渠道被关闭' : '系统控制面板不可用')));
+          setMediaBlocked(reason);
+        }
+      }
+    } catch (e) {}
+  };
+  refreshMediaDiagRef.current = refreshMediaDiag;
+
+  const askNotifPermissionIfNeeded = function () {
+    try {
+      if (!window.NativePlayer) return;
+      refreshMediaDiag();
+      if (window.NativePlayer.notificationEnabled && !window.NativePlayer.notificationEnabled()) {
+        if (!notifAskedRef.current && window.NativePlayer.requestNotificationPermission) {
+          notifAskedRef.current = true;
+          window.NativePlayer.requestNotificationPermission();
+        }
+      }
+    } catch (e) {}
+  };
+
+  const toggleSleepTimer = function (mins) {
+    if (sleepTimerRef.current) { clearTimeout(sleepTimerRef.current); sleepTimerRef.current = null; }
+    setSleepTimer(mins);
+    if (mins > 0) {
+      sleepTimerRef.current = setTimeout(function () {
+        try { if (listenPlayingRef.current && !listenPausedRef.current) pauseListen(); } catch (e) {}
+        setSleepTimer(0);
+        sleepTimerRef.current = null;
+        try { appTip('定时时间到，听读已暂停', '定时关闭'); } catch (e) {}
+      }, mins * 60000);
+    }
+  };
+  useEffect(() => function () { if (sleepTimerRef.current) { clearTimeout(sleepTimerRef.current); sleepTimerRef.current = null; } }, []);
+
   // v3.9.1：从原生拉取真实播放状态（切后台 / 锁屏恢复时对齐 UI，避免状态漂移）
   const syncNativePlaybackState = function () {
     try {
+      refreshMediaDiag();
       if (window.NativePlayer && typeof window.NativePlayer.notifyPlaybackState === 'function') {
         window.NativePlayer.notifyPlaybackState();
       }
@@ -6910,27 +6972,33 @@ function App() {
             listenIndexRef.current = st.index;
             try { setListenIndex(st.index); } catch (e) {}
           }
-          if (typeof st.position === 'number') {
-            try { setListenPos(st.position); } catch (e) {}
-          }
-          if (typeof st.duration === 'number' && st.duration > 0) {
-            try { setListenDur(st.duration); } catch (e) {}
+          if (!document.hidden) {
+            if (typeof st.position === 'number') {
+              try { setListenPos(st.position); } catch (e) {}
+            }
+            if (typeof st.duration === 'number' && st.duration > 0) {
+              try { setListenDur(st.duration); } catch (e) {}
+            }
           }
           var isStopped = st.state === 'stopped' || st.code === 5;
           var isPaused = !!st.paused || st.state === 'paused' || isStopped;
           if (isStopped) {
             listenPlayingRef.current = false;
             listenPausedRef.current = false;
-            try { setListenPlaying(false); setListenNativePlaying(false); setListenPaused(false); } catch (e) {}
+            try { setListenPlaying(false); setListenNativePlaying(false); setListenPaused(false); setListenPos(0); setListenDur(0); } catch (e) {}
+            try { listenSetPaused(false); } catch (e) {}
           } else if (isPaused) {
-            if (listenPlayingRef.current && !listenPausedRef.current) {
-              listenPausedRef.current = true;
-              try { setListenPaused(true); } catch (e) {}
-            }
+            // v3.9.3：即使 JS 侧因 WebView 冻结/重载丢了「正在播放」状态，
+            // 只要原生队列里还有内容，也要还原为「已暂停」，否则回前台后按播放键会重复起播。
+            listenPlayingRef.current = true;
+            listenPausedRef.current = true;
+            try { setListenPlaying(true); setListenNativePlaying(true); setListenPaused(true); } catch (e) {}
+            try { listenSetPaused(true); } catch (e) {}
           } else if (st.state === 'playing') {
             listenPlayingRef.current = true;
             listenPausedRef.current = false;
             try { setListenPlaying(true); setListenNativePlaying(true); setListenPaused(false); } catch (e) {}
+            try { listenSetPaused(false); } catch (e) {}
           }
           if ('mediaSession' in navigator) {
             try { navigator.mediaSession.playbackState = isStopped || isPaused ? 'paused' : 'playing'; } catch (e) {}
@@ -7014,6 +7082,18 @@ function App() {
           try { setMediaBlocked(action.slice('media_blocked:'.length)); } catch (e) {}
           return;
         }
+        // v3.9.3：原生通知/媒体会话完整诊断（含已恢复正常的 ok 状态，用于自动消除警告条）
+        if (typeof action === 'string' && action.indexOf('media_diag:') === 0) {
+          try {
+            var dg = JSON.parse(action.slice('media_diag:'.length));
+            if (dg && typeof dg === 'object') {
+              setMediaDiag(dg);
+              if (dg.ok) setMediaBlocked('');
+              else setMediaBlocked(dg.reason || (!dg.perm ? '未授予通知权限' : (!dg.notif ? '系统把本应用的通知关掉了' : '通知渠道被关闭')));
+            }
+          } catch (e) {}
+          return;
+        }
         if (typeof action === 'string' && action.indexOf('tts_engine:') === 0) {
           try { setTtsEngine(action.slice('tts_engine:'.length)); } catch (e) {}
           return;
@@ -7094,6 +7174,14 @@ function App() {
       window.__nativeMediaAction = function (action, payload) {
         if (window.onNativeMediaAction) window.onNativeMediaAction(action, payload);
       };
+      // v3.9.3：通知权限申请/系统设置返回后的回调
+      window.__nativeNotifPerm = function (granted) {
+        try {
+          notifAskedRef.current = true;
+          if (!granted) setMediaBlocked('未授予通知权限');
+          if (refreshMediaDiagRef.current) refreshMediaDiagRef.current();
+        } catch (e) {}
+      };
     } catch (e) {}
   }, [listenCurrent, listenPlaying, listenPaused]);
 
@@ -7102,6 +7190,8 @@ function App() {
     try {
       window.__nativeProgress = function (pos, dur) {
         try {
+          // v3.9.3：后台时跳过 UI 状态更新，避免每 500ms 触发整页 React 重渲染拖慢低端机
+          if (document.hidden) return;
           setListenPos(pos);
           if (dur > 0) setListenDur(dur);
           if (dur > 0 && 'mediaSession' in navigator && navigator.mediaSession.setPositionState) {
@@ -7128,6 +7218,24 @@ function App() {
         navigator.mediaSession.setPositionState({ duration: listenDur / 1000, position: ms / 1000, playbackRate: listenCfg.rate || 1 });
       }
     } catch (e) {}
+  };
+  // v3.9.3：拖动进度条时只预览秒数，松手才真正 seek，避免连续跳转造成卡顿
+  const beginSeek = function (v) {
+    seekDraggingRef.current = true;
+    seekDraftRef.current = v;
+    setSeekDragging(true);
+    setSeekDraft(v);
+  };
+  const onSeekChange = function (v) {
+    seekDraftRef.current = v;
+    setSeekDraft(v);
+    if (!seekDraggingRef.current) seekListen(v);
+  };
+  const commitSeek = function () {
+    if (!seekDraggingRef.current) return;
+    seekDraggingRef.current = false;
+    setSeekDragging(false);
+    seekListen(Math.max(0, Math.round(seekDraftRef.current)));
   };
 
   // v2.62.0：下载当前单词 MP3
@@ -10041,9 +10149,10 @@ function App() {
             {listenFilter === 'hide' ? '已自动跳过标记为掌握的单词' : listenFilter === 'only' ? '只播放已标记掌握的单词，用于巩固复习' : '播放词库内全部单词'}
           </div>
 
-          {/* 播放器主体（v2.66.0：状态胶囊 + 当前词动效） */}
-          <div className={'listenCard' + (listenPlaying ? ' playing' : '')}>
-            <div className="listenStatusRow">
+          {/* 播放器主体（v3.9.3：音乐播放器式唱片 + 进度 + 播控） */}
+          <div className={'listenCard lpCard' + (listenPlaying ? ' playing' : '') + (listenPlaying && !listenPaused ? ' live' : '')}>
+            <div className="lpAura" aria-hidden="true" />
+            <div className="listenStatusRow lpTopRow">
               <span className={'listenStatusPill' + (listenPlaying && !listenPaused ? ' live' : '')}>
                 {listenBuildInfo ? '音频生成中' : (listenPlaying && !listenPaused ? '正在播放' : listenPlaying ? '已暂停' : '待播放')}
               </span>
@@ -10051,18 +10160,22 @@ function App() {
                 {listenDisplayQueue.length ? (listenIndex + 1) : 0} / {listenDisplayQueue.length}
               </span>
             </div>
-            <div className="listenCoverRow">
-              <div className={'listenCoverArt' + (listenPlaying && !listenPaused ? ' spin' : '')}><Icon name="headphones" size={46} /></div>
-              <div className="listenCoverMain">
+
+            <div className="lpHero">
+              <div className={'listenCoverArt lpDisc' + (listenPlaying && !listenPaused ? ' spin' : '')}>
+                <span className="lpDiscRing" aria-hidden="true" />
+                <span className="lpDiscLabel">{listenCurrent && listenCurrent.term ? String(listenCurrent.term).trim().charAt(0).toUpperCase() : <Icon name="headphones" size={30} />}</span>
+              </div>
+              <div className="lpTitleWrap">
                 {listenCurrent ? (
                   <React.Fragment>
                     {/* key 随序号变化触发淡入，换词时视觉明显 */}
                     <div className="listenWord" key={'w_' + listenIndex + '_' + (listenCurrent.term || '')}>{listenCurrent.term}</div>
-                    <div className="listenSubRow">
+                    <div className="listenSubRow lpSubRow">
                       {listenCurrent.phonetic ? <span className="listenPhonetic">{listenCurrent.phonetic}</span> : null}
                       {listenCurrent.pos ? <span className="listenPosTag">{listenCurrent.pos}</span> : null}
                     </div>
-                    <div className="listenMeaning"><Meanings text={listenCurrent.meaning} term={listenCurrent.term} pos={listenCurrent.pos} full={listenCurrent.meaningFull || listenCurrent.meaning} /></div>
+                    <div className="listenMeaning lpMeaning"><Meanings text={listenCurrent.meaning} term={listenCurrent.term} pos={listenCurrent.pos} full={listenCurrent.meaningFull || listenCurrent.meaning} /></div>
                   </React.Fragment>
                 ) : (
                   <div className="listenEmpty">
@@ -10076,56 +10189,102 @@ function App() {
             </div>
             {listenBuildInfo ? <div className="listenBuildTip">{listenBuildInfo}</div> : null}
 
-            {listenSystemPlayerOn() && listenDur > 0 ? (
-              <div className="listenSeekRow">
+            {listenDur > 0 ? (
+              <div className="listenSeekRow lpSeekRow">
                 <input
-                  className="listenSeek"
+                  className="listenSeek lpSeek"
                   type="range"
                   min={0}
                   max={listenDur}
                   step={200}
-                  value={Math.min(listenPos, listenDur)}
-                  onChange={e => seekListen(Number(e.target.value))}
+                  aria-label="播放进度"
+                  style={{ '--p': Math.round(Math.min(100, Math.max(0, (seekDragging ? seekDraft : listenPos) / listenDur * 100))) + '%' }}
+                  value={Math.min(seekDragging ? seekDraft : listenPos, listenDur)}
+                  onPointerDown={e => beginSeek(Number(e.currentTarget.value))}
+                  onTouchStart={e => beginSeek(Number(e.currentTarget.value))}
+                  onChange={e => onSeekChange(Number(e.target.value))}
+                  onPointerUp={commitSeek}
+                  onTouchEnd={commitSeek}
+                  onMouseUp={commitSeek}
+                  onKeyUp={commitSeek}
+                  onBlur={commitSeek}
                 />
-                <div className="listenTimeRow">
-                  <span>{fmtDuration(listenPos)}</span>
+                <div className="listenTimeRow lpTimeRow">
+                  <span>{fmtDuration(seekDragging ? seekDraft : listenPos)}</span>
                   <span>{fmtDuration(listenDur)}</span>
                 </div>
               </div>
             ) : (
-              <div className="listenBar">
+              <div className="listenBar lpBar">
                 <div className="listenBarFill" style={{ width: `${listenDisplayQueue.length ? ((listenIndex + 1) / listenDisplayQueue.length * 100) : 0}%` }} />
               </div>
             )}
-            <div className="listenMeta">
-              第 {listenDisplayQueue.length ? listenIndex + 1 : 0} / {listenDisplayQueue.length} 词 · 已掌握 {listenStats.mastered} / {listenStats.total}
-              {listenSystemPlayerOn() ? ' · 系统播放器（锁屏 / 通知栏 / 耳机线控可用）' : ''}
+
+            <div className="listenControls lpTransport">
+              <button className="listenSkipBtn lpSideBtn" onClick={listenPrev} disabled={!listenDisplayQueue.length} title="上一句" aria-label="上一句"><Icon name="prev" /></button>
+              <button className="listenPlayBtn lpPlayBtn" onClick={toggleListenPlay} disabled={!listenDisplayQueue.length} title="播放/暂停" aria-label={listenPlaying && !listenPaused ? '暂停' : '播放'}>
+                {listenPlaying && !listenPaused ? <Icon name="pause" /> : <Icon name="play" />}
+              </button>
+              <button className="listenSkipBtn lpSideBtn" onClick={listenNext} disabled={!listenDisplayQueue.length} title="下一句" aria-label="下一句"><Icon name="next" /></button>
+              <button className="listenMp3Btn lpMoreBtn" onClick={downloadCurrentMp3} disabled={!listenCurrent} title="下载本词 MP3" aria-label="下载本词 MP3"><Icon name="download" /></button>
             </div>
+
+            <div className="listenMeta lpMeta">
+              {listenActiveBook.name} · 第 {listenDisplayQueue.length ? listenIndex + 1 : 0} / {listenDisplayQueue.length} 词 · 已掌握 {listenStats.mastered} / {listenStats.total}
+            </div>
+            {listenSystemPlayerOn() && mediaDiag && mediaDiag.ok ? (
+              <div className="lpSysBadge"><span className="lpDot" />已接入系统媒体播控 · 锁屏 / 控制中心 / 耳机可用</div>
+            ) : null}
           </div>
 
-          {/* 播放控制 */}
-          <div className="listenControls">
-            <button className="listenSkipBtn" onClick={listenPrev} disabled={!listenDisplayQueue.length} title="上一个"><Icon name="prev" /></button>
-            <button className="listenPlayBtn" onClick={toggleListenPlay} disabled={!listenDisplayQueue.length} title="播放/暂停">
-              {listenPlaying && !listenPaused ? <Icon name="pause" /> : <Icon name="play" />}
-            </button>
-            <button className="listenSkipBtn" onClick={listenNext} disabled={!listenDisplayQueue.length} title="下一个"><Icon name="next" /></button>
-            <button className="listenMp3Btn" onClick={downloadCurrentMp3} disabled={!listenCurrent} title="下载本词 MP3"><Icon name="download" /></button>
-          </div>
+          {isNativeApp && mediaDiag && !mediaDiag.ok ? (
+            <div className="lpMediaWarn" role="alert">
+              <Icon name="bellOff" />
+              <div className="lpMediaWarnText">
+                <b>系统控制面板未开启</b>
+                <span>{mediaBlocked || '通知权限或通知开关被关闭'}，开启后锁屏、控制中心与耳机才能控制听读播放</span>
+              </div>
+              <button type="button" onClick={() => {
+                try {
+                  notifAskedRef.current = true;
+                  if (window.NativePlayer && window.NativePlayer.requestNotificationPermission) window.NativePlayer.requestNotificationPermission();
+                  else if (window.NativeAudio && window.NativeAudio.openNotificationSettings) window.NativeAudio.openNotificationSettings();
+                } catch (e) {}
+                setTimeout(() => { if (refreshMediaDiagRef.current) refreshMediaDiagRef.current(); }, 900);
+              }}>开启</button>
+            </div>
+          ) : null}
 
-          {/* 快捷开关（v2.68.0：去 emoji 分段控件风格） */}
-          <div className="listenChips">
+          {/* 快捷开关（v3.9.3：音乐播放器式操作条） */}
+          <div className="listenChips lpChips">
             <button onClick={() => updateListenCfg({ loop: listenCfg.loop === 'list' ? 'one' : (listenCfg.loop === 'one' ? 'off' : 'list') })}>
-              {listenCfg.loop === 'list' ? '循环 列表' : listenCfg.loop === 'one' ? '循环 单曲' : '循环 关'}
+              {listenCfg.loop === 'list' ? '列表循环' : listenCfg.loop === 'one' ? '单曲循环' : '顺序播放'}
             </button>
             <button className={listenShowSpeed ? 'on' : ''} onClick={() => toggleListenPanel('speed')}>
               {listenCfg.rate.toFixed(2)}x
             </button>
             <button className={listenCfg.shuffle ? 'on' : ''} onClick={() => updateListenCfg({ shuffle: !listenCfg.shuffle })}>随机</button>
+            <button className={listenShowTimer ? 'on' : (sleepTimer > 0 ? 'on' : '')} onClick={() => toggleListenPanel('timer')}>{sleepTimer > 0 ? (sleepTimer + ' 分钟') : '定时'}</button>
             <button className={listenShowCfg ? 'on' : ''} onClick={() => toggleListenPanel('cfg')}>参数</button>
             <button className={listenShowMp3 ? 'on' : ''} onClick={() => toggleListenPanel('mp3')}>MP3</button>
             <button className={listenShowPL ? 'on' : ''} onClick={() => toggleListenPanel('pl')}>列表</button>
           </div>
+
+          {/* v3.9.3：定时关闭（睡前听读） */}
+          {listenShowTimer && (
+            <div className="listenSettings lpPanel">
+              <div className="sheetHead">
+                <b><Icon name="clock" />定时关闭</b>
+                <button className="sheetClose" onClick={() => setListenPanel(null)}>完成</button>
+              </div>
+              <div className="listenSeg lpTimerSeg">
+                {[0, 15, 30, 60].map(m => (
+                  <button key={m} className={sleepTimer === m ? 'on' : ''} onClick={() => { toggleSleepTimer(m); if (m > 0) setListenPanel(null); }}>{m === 0 ? '关闭' : m + ' 分钟'}</button>
+                ))}
+              </div>
+              <div className="lpPanelHint">{sleepTimer > 0 ? ('将在 ' + sleepTimer + ' 分钟后自动暂停播放') : '到点自动暂停，适合睡前/通勤听读'}</div>
+            </div>
+          )}
 
           {/* v2.76.0：MP3 下载面板（全参数自定义 + 自定义保存目录 + 面板内关闭） */}
           {listenShowMp3 && (

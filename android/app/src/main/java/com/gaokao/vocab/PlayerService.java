@@ -173,6 +173,9 @@ public class PlayerService extends MediaBrowserService {
     private boolean mPaused = false;
     private boolean mHasPlayed = false;
     private int mDuration = 0;
+    /** v3.9.3：会话元数据缓存键。旧实现每 500ms 重建一次 Metadata（含 512px 封面位图）
+     *  并反复 setMetadata，既浪费 CPU，也会让部分 ROM 的系统媒体卡片闪烁/重建。 */
+    private String mSessionMetaKey = "";
 
     // ===== v2.64.0 Album 整库连续播放 =====
     private static class AlbumWord {
@@ -342,16 +345,25 @@ public class PlayerService extends MediaBrowserService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // v2.63.0：任何启动路径都必须先进入前台 —— API 26+ 用 startForegroundService
-        // 启动后若不调 startForeground，系统直接抛 RemoteServiceException（无故闪退根源）。
-        // 旧版 ACTION_META / ACTION_STOP 等分支不进前台：点「播放」先 setMeta → 必闪退。
-        startForegroundCompat();
+        // v3.9.3：START_STICKY 被系统重建时会收到 null intent。旧代码此时仍
+        // startForegroundCompat() 再返回 START_STICKY，会留下一条没有声音的幽灵通知，
+        // 系统媒体卡片也一直挂着一个不可控的会话。没有播放任务就直接收尾。
         if (intent == null) {
-            return START_STICKY;
+            try { stopForeground(true); } catch (Throwable ignored) {}
+            stopSelf();
+            return START_NOT_STICKY;
         }
         String action = intent.getAction();
+        // v3.9.3：起播前先用整库 JSON 里的词条信息填充标题/释义/词库名，
+        // 让 startForeground 的第一帧通知就是正确的歌曲信息（而不是默认占位标题）。
+        if (ACTION_ALBUM_FILE.equals(action) || ACTION_ALBUM.equals(action)) {
+            peekAlbumMeta(intent.getStringExtra(EXTRA_ALBUM_PATH));
+        }
+        // v2.63.0：任何启动路径都必须先进入前台 —— API 26+ 用 startForegroundService
+        // 启动后若不调 startForeground，系统直接抛 RemoteServiceException（无故闪退根源）。
+        startForegroundCompat();
         if (ACTION_STOP.equals(action)) {
-            stopSelf();
+            nativeStopAll();
             return START_NOT_STICKY;
         }
         if (ACTION_PAUSE.equals(action)) {
@@ -1161,6 +1173,7 @@ public class PlayerService extends MediaBrowserService {
             } catch (Throwable ignored) {}
             // v2.99.0：向 MediaBrowserService 注册会话 token，外部客户端据此连接控制
             try { setSessionToken(mSession.getSessionToken()); } catch (Throwable ignored) {}
+            mSessionMetaKey = "";
             mSession.setActive(true);
             // v3.9.2：会话创建即认领媒体按钮接收者，保证首次起播就能被耳机 / 车机 / 系统识别
             claimMediaButton();
@@ -1194,6 +1207,18 @@ public class PlayerService extends MediaBrowserService {
                 } catch (Throwable ignored) {
                 }
             }
+            int dur = mDuration > 0 ? mDuration : 0;
+            applySessionState(state, pos, dur, mPaused ? 0f : mRate);
+            applySessionMetadata(dur);
+            emitPlaybackState(state);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** v3.9.3：只更新会话播放状态（每 500ms 一条），不重建 Metadata。 */
+    private void applySessionState(int state, int pos, int dur, float speed) {
+        if (mSession == null) return;
+        try {
             PlaybackState.Builder b = new PlaybackState.Builder();
             long actions = PlaybackState.ACTION_PLAY
                     | PlaybackState.ACTION_PAUSE
@@ -1201,16 +1226,26 @@ public class PlayerService extends MediaBrowserService {
                     | PlaybackState.ACTION_STOP
                     | PlaybackState.ACTION_SKIP_TO_NEXT
                     | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
-            if (mDuration > 0 && mPlayer != null) actions |= PlaybackState.ACTION_SEEK_TO;
+            if (dur > 0) actions |= PlaybackState.ACTION_SEEK_TO;
             b.setActions(actions);
             // 4 参数 setState（带速率与时间戳）仅 API 29+ 才有，低版本用 3 参数重载
             if (Build.VERSION.SDK_INT >= 29) {
-                b.setState(state, pos, mPaused ? 0f : mRate, System.currentTimeMillis());
+                b.setState(state, pos, speed, System.currentTimeMillis());
             } else {
-                b.setState(state, pos, mPaused ? 0f : 1f);
+                b.setState(state, pos, speed);
             }
             mSession.setPlaybackState(b.build());
+        } catch (Throwable ignored) {
+        }
+    }
 
+    /** v3.9.3：元数据只在 标题/释义/词库/时长 真正变化时重建并提交。 */
+    private void applySessionMetadata(int dur) {
+        if (mSession == null) return;
+        try {
+            String key = (mTitle == null ? "" : mTitle) + "|" + (mArtist == null ? "" : mArtist)
+                    + "|" + (mAlbum == null ? "" : mAlbum) + "|" + dur;
+            if (key.equals(mSessionMetaKey)) return;
             MediaMetadata.Builder mb = new MediaMetadata.Builder();
             mb.putString(MediaMetadata.METADATA_KEY_TITLE, mTitle);
             mb.putString(MediaMetadata.METADATA_KEY_ARTIST, mArtist);
@@ -1221,19 +1256,18 @@ public class PlayerService extends MediaBrowserService {
             mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, mTitle);
             mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, mArtist);
             mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, mAlbum);
-            if (mDuration > 0) {
-                mb.putLong(MediaMetadata.METADATA_KEY_DURATION, mDuration);
-            }
+            if (dur > 0) mb.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
             // v2.72.0 + v3.0.0：专辑封面 → 锁屏 / 控制中心 / 车机像音乐软件一样显示图标
             try {
                 android.graphics.Bitmap art = albumArt();
                 if (art != null && !art.isRecycled()) {
                     mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+                    mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
                     mb.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
                 }
             } catch (Throwable ignored) {}
             mSession.setMetadata(mb.build());
-            emitPlaybackState(state);
+            mSessionMetaKey = key;
         } catch (Throwable ignored) {
         }
     }
@@ -1367,7 +1401,10 @@ public class PlayerService extends MediaBrowserService {
             nb.addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止", mediaPendingIntent("stop", 14));
             Notification.MediaStyle style = new Notification.MediaStyle();
             if (mSession != null) style.setMediaSession(mSession.getSessionToken());
-            style.setShowActionsInCompactView(0, 1, 2, 3);
+            // v3.9.3：紧凑视图最多 3 个按钮（上一句 / 播放暂停 / 下一句），
+            // 旧代码传了 4 个索引，部分 ROM 的 SystemUI 直接放弃 MediaStyle 模板，
+            // 导致控制中心把通知当普通通知折叠。停止按钮保留在展开视图。
+            style.setShowActionsInCompactView(0, 1, 2);
             nb.setStyle(style);
         } catch (Throwable e) {
             Log.w(TAG, "media style unavailable", e);
@@ -1385,21 +1422,101 @@ public class PlayerService extends MediaBrowserService {
         reportMediaDiag();
     }
 
-    /** v2.74.0：把「通知/媒体卡片被系统挡住」的真实原因回传界面，而不是让用户干等 */
-    private void reportMediaDiag() {
-        String reason = "";
+    /** v3.9.3：起播前读取整库 JSON 的标题信息，保证第一帧通知/媒体卡片信息完整 */
+    private void peekAlbumMeta(String path) {
         try {
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null && !nm.areNotificationsEnabled()) {
-                reason = "系统把本应用的通知关掉了";
-            } else if (Build.VERSION.SDK_INT >= 26 && nm != null) {
-                NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
-                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
-                    reason = "「听读播放」通知渠道被关闭";
+            String parsed = readAlbumJson(path);
+            if (parsed == null) return;
+            org.json.JSONObject root = new org.json.JSONObject(parsed);
+            String name = root.optString("album", "");
+            if (name.length() > 0) { mAlbumName = name; mAlbum = name; }
+            org.json.JSONArray words = root.optJSONArray("words");
+            if (words != null && words.length() > 0) {
+                int idx = root.optInt("index", 0);
+                if (idx < 0 || idx >= words.length()) idx = 0;
+                org.json.JSONObject o = words.optJSONObject(idx);
+                if (o != null) {
+                    String w = o.optString("word", "");
+                    String m = o.optString("meaning", "");
+                    if (w.length() > 0) { mTitle = w; mArtist = shortMeaning(m); }
                 }
             }
         } catch (Throwable ignored) {}
+    }
+
+    /** v3.9.1：把「通知/媒体卡片被系统挡住」的真实原因回传界面，而不是让用户干等 */
+    private void reportMediaDiag() {
+        String reason = "";
+        boolean notifOk = true;
+        boolean channelOk = true;
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                notifOk = nm.areNotificationsEnabled();
+                if (Build.VERSION.SDK_INT >= 33) {
+                    try {
+                        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            notifOk = false;
+                            reason = "未授予通知权限";
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                if (reason.length() == 0 && !notifOk) {
+                    reason = "系统把本应用的通知关掉了";
+                } else if (Build.VERSION.SDK_INT >= 26) {
+                    NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
+                    if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                        channelOk = false;
+                        if (reason.length() == 0) reason = "「听读播放」通知渠道被关闭";
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", reason.length() == 0);
+            o.put("reason", reason);
+            o.put("notif", notifOk);
+            o.put("channel", channelOk);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            o.put("running", sRunning);
+            emit("", "media_diag:" + o.toString());
+        } catch (Throwable ignored) {}
         if (reason.length() > 0) emit("", "media_blocked:" + reason);
+    }
+
+    /** v3.9.3：供 MainActivity 桥接查询的通知/媒体诊断（无服务时也能返回当前权限状态） */
+    public static String mediaDiagJson(Context ctx) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            boolean notif = nm != null && nm.areNotificationsEnabled();
+            boolean perm = true;
+            if (Build.VERSION.SDK_INT >= 33) {
+                try {
+                    perm = ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                } catch (Throwable ignored) {}
+            }
+            boolean channel = true;
+            if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+                try {
+                    NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
+                    channel = ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+                } catch (Throwable ignored) {}
+            }
+            boolean ok = notif && perm && channel;
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("ok", ok);
+            o.put("notif", notif);
+            o.put("perm", perm);
+            o.put("channel", channel);
+            o.put("sdk", Build.VERSION.SDK_INT);
+            o.put("running", sRunning);
+            return o.toString();
+        } catch (Throwable e) {
+            return "{\"ok\":false,\"notif\":false,\"perm\":false,\"channel\":false}";
+        }
     }
 
     private boolean mInForeground = false;
@@ -1581,6 +1698,7 @@ public class PlayerService extends MediaBrowserService {
             mAlbumWords = list;
             mAlbumTotal = list.size();
             mAlbumName = name;
+            mAlbum = name;
             mAlbumRate = Math.max(0.5f, Math.min(2.5f, rate));
             int startIdx = root.optInt("index", 0);
             if (startIdx < 0 || startIdx >= list.size()) startIdx = 0;
@@ -2027,35 +2145,8 @@ public class PlayerService extends MediaBrowserService {
     private void updateAlbumState(int state, int pos, int dur) {
         if (mSession == null) return;
         try {
-            PlaybackState.Builder b = new PlaybackState.Builder();
-            long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                    | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
-                    | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
-            if (dur > 0) actions |= PlaybackState.ACTION_SEEK_TO;
-            b.setActions(actions);
-            if (Build.VERSION.SDK_INT >= 29) b.setState(state, pos, mPaused ? 0f : mAlbumRate, System.currentTimeMillis());
-            else b.setState(state, pos, mPaused ? 0f : 1f);
-            mSession.setPlaybackState(b.build());
-            MediaMetadata.Builder mb = new MediaMetadata.Builder();
-            // v2.74.0：逐词模式下卡片主标题必须是「当前单词」，旧代码写死词库名，
-            // 导致控制中心永远像在播同一首「词库」；副标题给中文释义，专辑才是词库名。
-            mb.putString(MediaMetadata.METADATA_KEY_TITLE, mTitle);
-            mb.putString(MediaMetadata.METADATA_KEY_ARTIST, mArtist);
-            mb.putString(MediaMetadata.METADATA_KEY_ALBUM, mAlbum);
-            // v3.0.0：控制中心读取的媒体标识键（与通用态一致）
-            mb.putString(MediaMetadata.METADATA_KEY_MEDIA_ID, "gaokao_listen_now");
-            mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, mTitle);
-            mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, mArtist);
-            mb.putString(MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION, mAlbum);
-            mb.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
-            try {
-                android.graphics.Bitmap art = albumArt();
-                if (art != null && !art.isRecycled()) {
-                    mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
-                    mb.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art);
-                }
-            } catch (Throwable ignored) {}
-            mSession.setMetadata(mb.build());
+            applySessionState(state, pos, dur, mPaused ? 0f : mAlbumRate);
+            applySessionMetadata(dur);
             emitPlaybackState(state);
         } catch (Throwable ignored) {}
     }
@@ -2140,6 +2231,7 @@ public class PlayerService extends MediaBrowserService {
             mAlbumWords = list;
             mAlbumTotal = list.size();
             mAlbumName = name;
+            mAlbum = name;
             mAlbumRate = Math.max(0.5f, Math.min(2.5f, rate));
             mFileRate = mAlbumRate;
             mFileLoop = !"off".equals(loop);
@@ -2159,6 +2251,7 @@ public class PlayerService extends MediaBrowserService {
                 mZhPendingUtt = "";
                 mTitle = list.get(startIdx).word;
                 mArtist = shortMeaning(list.get(startIdx).meaning);
+                mAlbum = name;
                 ensureSession();
                 claimMediaButton();
                 requestFocus();
@@ -3034,6 +3127,7 @@ public class PlayerService extends MediaBrowserService {
                     mFileIndex = -1;
                     syncFileWordIndex(from);
                     try { int k = Math.max(0, mFileIndex); if (mAlbumWords != null && k < mAlbumWords.size()) { AlbumWord aw = mAlbumWords.get(k); mTitle = aw.word; mArtist = shortMeaning(aw.meaning); } } catch (Throwable ignored) {}
+                    mAlbum = mAlbumName;
                     emit("", "album_index:" + Math.max(0, mFileIndex));
                     emit("", "album_file_ready");
                     updateNotification();
@@ -3097,6 +3191,7 @@ public class PlayerService extends MediaBrowserService {
             mFileIndex = idx;
             mAlbumIndex = idx;
             try { AlbumWord aw = mAlbumWords.get(idx); mTitle = aw.word; mArtist = shortMeaning(aw.meaning); } catch (Throwable ignored) {}
+            mAlbum = mAlbumName;
             updateNotification();
             updateSessionState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
             emit("", "album_index:" + idx);

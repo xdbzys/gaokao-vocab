@@ -33,6 +33,8 @@ public class MediaButtonReceiver extends BroadcastReceiver {
     private static Runnable sDownFallbackTask = null;
     private static String sLastSentAction = "";
     private static long sLastSentAt = 0L;
+    private static int sLastStdDownCode = -1;
+    private static long sLastStdDownAt = 0L;
 
     private static void cancelPendingLocked() {
         if (sSingleTapTask != null) { H.removeCallbacks(sSingleTapTask); sSingleTapTask = null; }
@@ -97,7 +99,24 @@ public class MediaButtonReceiver extends BroadcastReceiver {
                 || code == KeyEvent.KEYCODE_MEDIA_PLAY
                 || code == KeyEvent.KEYCODE_MEDIA_PAUSE
                 || code == KeyEvent.KEYCODE_MEDIA_STOP) {
-            if (keyAction != KeyEvent.ACTION_DOWN || key.getRepeatCount() > 0) return true;
+            if (key.getRepeatCount() > 0) return true;
+            if (keyAction == KeyEvent.ACTION_UP) {
+                // 部分蓝牙耳机 / 车机只发 ACTION_UP 或先 UP 后 DOWN：若刚处理过同键 DOWN 则吞掉，
+                // 否则把它当一次独立按键处理，避免「耳机按键没反应」。
+                synchronized (LOCK) {
+                    if (sLastStdDownCode == code && now - sLastStdDownAt < 1500L) {
+                        sLastStdDownCode = -1;
+                        return true;
+                    }
+                }
+            } else if (keyAction == KeyEvent.ACTION_DOWN) {
+                synchronized (LOCK) {
+                    sLastStdDownCode = code;
+                    sLastStdDownAt = now;
+                }
+            } else {
+                return true;
+            }
             String a;
             if (code == KeyEvent.KEYCODE_MEDIA_NEXT) a = "nexttrack";
             else if (code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) a = "previoustrack";

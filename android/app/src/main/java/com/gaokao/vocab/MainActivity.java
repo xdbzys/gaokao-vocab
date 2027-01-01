@@ -133,25 +133,29 @@ public class MainActivity extends Activity {
         loadSaveDir();   // v2.76.0：恢复上次选定的保存目录
 
         // API 23+ 动态申请存储权限（备份到公共 Documents 需要）
-        // API 21（翻译笔）为安装时授予，无需运行时请求
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
+        // API 21（翻译笔）为安装时授予，无需运行时请求。
+        // v3.9.3：旧代码连续调用两次 requestPermissions（先存储、再通知），
+        // Android 会把第二次请求吞掉 —— 结果 Android 13+ 的通知权限弹窗从未出现，
+        // 没有通知就没有 MediaStyle 卡片，控制中心自然也看不到听读播放。
+        // 现在合并为一次请求，并在听读起播时提供按需再次申请入口。
+        try {
+            java.util.ArrayList<String> needPerms = new java.util.ArrayList<String>();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Build.VERSION.SDK_INT <= 29) {
                 if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
+                    needPerms.add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE);
                 }
-            } catch (Throwable ignored) {}
-        }
-
-        // API 33+ 通知权限：听读后台播放的控制卡片需要，缺失时通知栏不可见（播放仍正常）
-        if (Build.VERSION.SDK_INT >= 33) {
-            try {
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
                 if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1002);
+                    needPerms.add(android.Manifest.permission.POST_NOTIFICATIONS);
                 }
-            } catch (Throwable ignored) {}
-        }
+            }
+            if (!needPerms.isEmpty()) {
+                requestPermissions(needPerms.toArray(new String[0]), 1002);
+            }
+        } catch (Throwable ignored) {}
 
         webView = new WebView(this);
 
@@ -516,6 +520,68 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public String getPlaybackState() {
                 try { return PlayerService.peekPlaybackStateJson(); } catch (Throwable ignored) { return "{\"state\":\"stopped\",\"paused\":true}"; }
+            }
+
+            /** v3.9.3：通知权限是否就绪（Android 13+ 的媒体控制卡片依赖通知） */
+            @JavascriptInterface
+            public boolean notificationEnabled() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                != PackageManager.PERMISSION_GRANTED) return false;
+                    }
+                    android.app.NotificationManager nm = (android.app.NotificationManager)
+                            getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+                    return nm == null || nm.areNotificationsEnabled();
+                } catch (Throwable ignored) { return false; }
+            }
+
+            /** v3.9.3：听读起播时按需申请通知权限；申请结果回调 window.__nativeNotifPerm(bool) */
+            @JavascriptInterface
+            public void requestNotificationPermission() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                                        != PackageManager.PERMISSION_GRANTED) {
+                                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1002);
+                                    return;
+                                }
+                            }
+                            // 已授权但被系统/用户关闭通知：直接跳到系统通知设置
+                            boolean enabled = true;
+                            try {
+                                android.app.NotificationManager nm = (android.app.NotificationManager)
+                                        getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+                                enabled = nm == null || nm.areNotificationsEnabled();
+                            } catch (Throwable ignored) {}
+                            if (!enabled) {
+                                notifyJs("window.__nativeNotifPerm && window.__nativeNotifPerm(false)");
+                                try {
+                                    android.content.Intent i = new android.content.Intent();
+                                    if (Build.VERSION.SDK_INT >= 26) {
+                                        i.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                                    } else {
+                                        i.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                                        i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                                    }
+                                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(i);
+                                } catch (Throwable ignored) {}
+                            } else {
+                                notifyJs("window.__nativeNotifPerm && window.__nativeNotifPerm(true)");
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                });
+            }
+
+            /** v3.9.3：查询通知/媒体会话诊断 JSON */
+            @JavascriptInterface
+            public String mediaDiag() {
+                try { return PlayerService.mediaDiagJson(MainActivity.this); } catch (Throwable ignored) { return "{}"; }
             }
 
             /** v3.9.1：仅同步队列元数据与当前索引，不重启正在播放的音频 */
@@ -2132,6 +2198,22 @@ public class MainActivity extends Activity {
             apkDetail("error", "更新失败：" + e.getMessage());
         } finally {
             sUpdateRunning.set(false);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 1002) {
+            boolean granted = true;
+            try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            == PackageManager.PERMISSION_GRANTED;
+                }
+            } catch (Throwable ignored) {}
+            notifyJs("window.__nativeNotifPerm && window.__nativeNotifPerm(" + (granted ? "true" : "false") + ")");
+            requestPlaybackStateSync();
         }
     }
 
