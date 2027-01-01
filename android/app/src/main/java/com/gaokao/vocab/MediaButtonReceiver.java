@@ -62,7 +62,7 @@ public class MediaButtonReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null) return;
         String act = intent.getAction();
-        if (Intent.ACTION_AUDIO_BECOMING_NOISY.equals(act)) {
+        if (android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(act)) {
             synchronized (LOCK) { cancelPendingLocked(); }
             sendAction(context, "headset_unplugged");
             return;
