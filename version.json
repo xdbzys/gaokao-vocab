@@ -1,11 +1,11 @@
 {
   "version": "4.0.0",
-  "versionCode": 397,
+  "versionCode": 398,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 7579570,
-  "apkSha256": "99ad9b7bbfc976b0d66e32a5a91c80a5bbdac8f163d320af207c623adb03ef14",
+  "apkSize": 7579450,
+  "apkSha256": "0cfd55fef1488068b48592f9f2fb07c4e12d6ea99365d448b4d859e38708c593",
   "changelog": "【v4.0.0】听读内核重写为音乐播放器架构\n· 听读 · 播放内核整体重写为音乐播放器架构：每个单词是一首独立「曲目」，由 ExoPlayer 连续播放，系统不再因逐词重建播放器而判定为非音乐\n· 听读 · 接入 Media3 标准媒体会话：控制中心 / 锁屏 / 通知栏 / 蓝牙耳机 / 车机 / 手表读取的是真实"
 }
