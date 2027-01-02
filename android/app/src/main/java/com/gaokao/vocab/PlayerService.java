@@ -333,6 +333,15 @@ public class PlayerService extends MediaBrowserService {
         super.onCreate();
         sRunning = true;
         sInst = this;
+        // v4.0.1：onCreate 顶层兜底 —— 服务创建阶段的任何异常都不允许杀死进程
+        try {
+            onCreateInner();
+        } catch (Throwable e) {
+            Log.e(TAG, "onCreate failed", e);
+        }
+    }
+
+    private void onCreateInner() {
         mHandler = new Handler(Looper.getMainLooper());
         try {
             mAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -374,6 +383,22 @@ public class PlayerService extends MediaBrowserService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // v4.0.1：顶层兜底 —— 任何分发路径抛出的异常都不允许杀死进程（真机闪退根源之一）。
+        // 捕获后上报 listen_error 给界面，由前端自动回退到应用内播放。
+        try {
+            return onStartCommandInner(intent, flags, startId);
+        } catch (Throwable e) {
+            Log.e(TAG, "onStartCommand failed", e);
+            try {
+                emit("", "listen_error:" + e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : (":" + e.getMessage())));
+            } catch (Throwable ignored) {
+            }
+            return START_STICKY;
+        }
+    }
+
+    private int onStartCommandInner(Intent intent, int flags, int startId) {
         // v3.9.3：START_STICKY 被系统重建时会收到 null intent。旧代码此时仍
         // startForegroundCompat() 再返回 START_STICKY，会留下一条没有声音的幽灵通知，
         // 系统媒体卡片也一直挂着一个不可控的会话。没有播放任务就直接收尾。
@@ -1335,6 +1360,12 @@ public class PlayerService extends MediaBrowserService {
         } catch (Throwable e) {
             Log.w(TAG, "WordCast init failed", e);
             mCast = null;
+            // v4.0.1：内核初始化失败必须让界面知道（老机型 Media3 兼容问题时前端自动回退 JS 逐词）
+            try {
+                emit("", "listen_error:cast_init:" + e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : (":" + e.getMessage())));
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -2335,7 +2366,11 @@ public class PlayerService extends MediaBrowserService {
     /** v4.0.0：把一条听读队列交给曲目化内核（每个词 = 一首可切歌的曲目） */
     private void startWordCast(String jsonOrPath) {
         String parsed = readAlbumJson(jsonOrPath);
-        if (parsed == null) return;
+        if (parsed == null) {
+            // v4.0.1：队列读取失败必须可见（此前是静默 no-op，用户看起来就是「点了没反应」）
+            emit("", "listen_error:queue_read_failed");
+            return;
+        }
         try {
             org.json.JSONObject root = new org.json.JSONObject(parsed);
             String name = root.optString("album", "高考词汇");
@@ -2368,7 +2403,11 @@ public class PlayerService extends MediaBrowserService {
             if (startIdx < 0) startIdx = 0;
             if (startIdx >= list.size()) startIdx = 0;
             ensureCast();
-            if (mCast == null) return;
+            if (mCast == null) {
+                // v4.0.1：内核不可用 → 上报错误，前端看门狗会自动回退到应用内逐词播放
+                emit("", "listen_error:cast_unavailable");
+                return;
+            }
             mBuildCancel = true;
             mBuildGen++;
             try { stopAlbumWord(); } catch (Throwable ignored) {}
@@ -2401,6 +2440,12 @@ public class PlayerService extends MediaBrowserService {
             emit("", "album_index:" + startIdx);
         } catch (Throwable e) {
             Log.e(TAG, "startWordCast failed", e);
+            // v4.0.1：起播异常上报（界面提示 + 触发前端回退），绝不静默失败
+            try {
+                emit("", "listen_error:" + e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : (":" + e.getMessage())));
+            } catch (Throwable ignored) {
+            }
         }
     }
 

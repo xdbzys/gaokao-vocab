@@ -7,8 +7,8 @@ android {
         applicationId "com.gaokao.vocab"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 395
-        versionName "4.0.0"
+        versionCode 396
+        versionName "4.0.1"
         multiDexEnabled true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -64,6 +64,10 @@ dependencies {
     // 保证控制中心 / 锁屏 / 蓝牙 / 车机 / Wear OS 走系统标准通路。
     implementation "androidx.media3:media3-exoplayer:1.4.1"
     implementation "androidx.media3:media3-session:1.4.1"
+
+    // v4.0.1 本地 JVM 冒烟测试（Robolectric）：在无真机环境下复现「点击播放」链路
+    testImplementation "org.robolectric:robolectric:4.15.1"
+    testImplementation "androidx.test:core:1.6.1"
 }
 
 // 编译选项：启用 core library desugaring（API 21 上调用 Java 8+ API 需要）
@@ -74,6 +78,16 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
         coreLibraryDesugaringEnabled true
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // Robolectric 需要从 maven 下载 android-all 等构件
+                systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/central'
+                maxHeapSize = '3g'
+            }
+        }
     }
 }
 

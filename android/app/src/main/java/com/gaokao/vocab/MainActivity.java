@@ -127,9 +127,60 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** v4.0.1：崩溃日志文件（外部专属目录，卸载即清；无外部存储时退缓存目录） */
+    private File crashLogFile() {
+        File dir = getExternalFilesDir(null);
+        if (dir == null) dir = getCacheDir();
+        return new File(dir, "crash_log.txt");
+    }
+
+    /**
+     * v4.0.1：全局崩溃兜底。
+     * 任何线程（主线程 / JS 桥线程 / 播放服务线程）的未捕获异常都会：
+     *  1) 追加写入 crash_log.txt（界面下次启动可读取展示、供用户回传）；
+     *  2) 尽力弹一条 Toast 让用户看到错误类名与原因；
+     *  3) 交回系统默认处理器（保持原有崩溃行为，避免掩盖 ANR/系统级问题）。
+     * 目标：把「直接闪退」变成「可见的错误信息 + 可回传的日志」。
+     */
+    private void installGlobalCrashHandler() {
+        try {
+            final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+            final android.content.Context ctx = this;
+            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                @Override
+                public void uncaughtException(Thread t, Throwable e) {
+                    try {
+                        String ver = "";
+                        try {
+                            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                        } catch (Throwable ignored) {}
+                        java.io.PrintWriter pw = new java.io.PrintWriter(
+                                new java.io.FileOutputStream(crashLogFile(), true));
+                        pw.println("==== crash @ " + new java.util.Date() + " ver=" + ver
+                                + " thread=" + t.getName());
+                        e.printStackTrace(pw);
+                        pw.println();
+                        pw.close();
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        android.widget.Toast.makeText(ctx,
+                                "应用出错：" + e.getClass().getSimpleName()
+                                        + (e.getMessage() == null ? "" : (" " + e.getMessage())),
+                                android.widget.Toast.LENGTH_LONG).show();
+                    } catch (Throwable ignored) {
+                    }
+                    if (prev != null) prev.uncaughtException(t, e);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installGlobalCrashHandler();   // v4.0.1：全局崩溃兜底（先于一切初始化）
         loadSaveDir();   // v2.76.0：恢复上次选定的保存目录
 
         // API 23+ 动态申请存储权限（备份到公共 Documents 需要）
@@ -509,6 +560,35 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public int getPosition() {
                 try { return PlayerService.peekPosition(); } catch (Throwable ignored) { return 0; }
+            }
+
+            /** v4.0.1：读取全局崩溃日志（文本，最多 200KB），界面据此展示最近一次闪退原因 */
+            @JavascriptInterface
+            public String readCrashLog() {
+                try {
+                    File f = crashLogFile();
+                    if (f == null || !f.exists() || f.length() == 0) return "";
+                    long len = Math.min(f.length(), 200000L);
+                    byte[] buf = new byte[(int) len];
+                    java.io.FileInputStream fis = new java.io.FileInputStream(f);
+                    long skip = f.length() - len;
+                    while (skip > 0) { long s = fis.skip(skip); if (s <= 0) break; skip -= s; }
+                    int n = fis.read(buf);
+                    fis.close();
+                    return n > 0 ? new String(buf, 0, n, "UTF-8") : "";
+                } catch (Throwable e) {
+                    return "";
+                }
+            }
+
+            /** v4.0.1：清除崩溃日志（用户在界面确认后调用） */
+            @JavascriptInterface
+            public void clearCrashLog() {
+                try {
+                    File f = crashLogFile();
+                    if (f != null && f.exists()) f.delete();
+                } catch (Throwable ignored) {
+                }
             }
 
             @JavascriptInterface

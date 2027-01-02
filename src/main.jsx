@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.0.1';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 395;
+const APP_VERSION_CODE = 396;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5744,6 +5744,28 @@ function App() {
     return function () { _appTipSink = null; };
   }, []);
 
+  // v4.0.1：启动时检查崩溃日志 —— 上次闪退的原因直接展示给用户（可见、可回传），
+  // 同一次崩溃只提示一次（按日志尾部签名去重），不再让闪退原因石沉大海。
+  useEffect(() => {
+    try {
+      if (!(window.NativePlayer && typeof window.NativePlayer.readCrashLog === 'function')) return;
+      var log = '';
+      try { log = window.NativePlayer.readCrashLog() || ''; } catch (e1) { return; }
+      if (!log || log.length < 8) return;
+      var sig = '';
+      try { sig = String(log.length) + '|' + String(log.slice(-160)); } catch (e2) { return; }
+      var seen = '';
+      try { seen = localStorage.getItem('bkq_crash_sig') || ''; } catch (e3) {}
+      if (seen === sig) return;
+      try { localStorage.setItem('bkq_crash_sig', sig); } catch (e4) {}
+      var head = '';
+      try { head = log.split('\n').slice(0, 3).join(' / ').slice(0, 140); } catch (e5) { head = '详见崩溃日志'; }
+      setTimeout(function () {
+        try { appTip('上次应用异常：' + head, '崩溃诊断', 9000); } catch (e6) {}
+      }, 1200);
+    } catch (e) {}
+  }, []);
+
   // v2.95.0：应用内确认 / 输入弹窗（替代原生 confirm/prompt）
   const [inAppDialog, setInAppDialog] = useState(null);
   const [inAppDialogValue, setInAppDialogValue] = useState('');
@@ -6626,6 +6648,9 @@ function App() {
     listenSetPaused(false);
     setListenPaused(false);
     stopListenAudio();
+    // v4.0.1：清掉原生接管看门狗，避免停止后误触发回退重入
+    try { if (window.__listenNativeWatchdog) { clearTimeout(window.__listenNativeWatchdog); window.__listenNativeWatchdog = null; } } catch (e0) {}
+    try { window.__listenNativeBypassUntil = 0; } catch (e1) {}
     listenPlayingRef.current = false;
     setListenPlaying(false);
     setListenNativePlaying(false);
@@ -6704,6 +6729,28 @@ function App() {
     });
   }
 
+  // v4.0.1：原生接管看门狗 —— 6 秒内没有任何原生事件（progress / album_index / resumed），
+  // 判定原生播放内核失败（老机型 Media3 兼容问题 / 内核初始化失败 / ROM 拦截），
+  // 自动停掉原生会话并回退到应用内逐词播放，保证「听读永远能听」，同时错误在界面可见。
+  const armNativeWatchdog = function (q, st, tk) {
+    try {
+      if (window.__listenNativeWatchdog) { clearTimeout(window.__listenNativeWatchdog); window.__listenNativeWatchdog = null; }
+      window.__listenNativeAckAt = Date.now();
+      window.__listenNativeWatchdog = setTimeout(function () {
+        window.__listenNativeWatchdog = null;
+        try {
+          if (tk !== listenTokenRef.current) return;              // 已切歌 / 已停止
+          if (Date.now() - (window.__listenNativeAckAt || 0) < 4500) return; // 有心跳 → 原生正常
+          if (!listenPlayingRef.current) return;                  // 已暂停 / 已停止
+          window.__listenNativeBypassUntil = Date.now() + 60000;  // 本会话内绕过原生内核
+          try { if (window.NativePlayer && window.NativePlayer.stop) window.NativePlayer.stop(); } catch (e2) {}
+          try { appTip('系统播放通道未响应，已切换到应用内播放', '听读提示', 5000); } catch (e3) {}
+          setTimeout(function () { try { startListenAt(q, st); } catch (e4) {} }, 150);
+        } catch (e) {}
+      }, 6000);
+    } catch (e) {}
+  };
+
   const startListenAt = async function (queue, startIdx) {
     if (!queue || !queue.length) return;
     const token = listenTokenRef.current + 1;
@@ -6722,16 +6769,20 @@ function App() {
     setListenNativePlaying(true);
     // v3.9.3：系统媒体卡片依赖通知权限（Android 13+），起播手势内按需申请，最自然
     askNotifPermissionIfNeeded();
+    // v4.0.1：原生内核曾被判定失败 → 60 秒内绕过，直接走应用内播放
+    var nativeBypassed = false;
+    try { nativeBypassed = Date.now() < (window.__listenNativeBypassUntil || 0); } catch (e0) {}
     // v2.65.0：APK 环境下把整库交给原生合成「单一音频文件」后连续播放——
     // 选择词库 → 整库英音 + 中文高频释义 → 一个 WAV 文件 → 像一首完整音乐一样
     // 在锁屏 / 控制中心 / 耳机线控 / 蓝牙 / 车机完整可控、可拖动进度，无需逐词切换。
-    if (listenSystemPlayerOn() && window.NativePlayer && typeof window.NativePlayer.playAlbumFile === 'function') {
+    if (!nativeBypassed && listenSystemPlayerOn() && window.NativePlayer && typeof window.NativePlayer.playAlbumFile === 'function') {
       try {
         var aCfg = listenCfgRef.current;
         var aName = (typeof listenActiveBook !== 'undefined' && listenActiveBook && listenActiveBook.name) ? listenActiveBook.name : '背群英 · 听读词库';
         var albumJson = buildAlbumJson(queue, aCfg, aName, i);
         window.__lastAlbumJson = albumJson; // 合成失败时供回退 playAlbum 使用
         window.NativePlayer.playAlbumFile(albumJson);
+        armNativeWatchdog(queue, startIdx, token); // v4.0.1：原生无响应时自动回退
         // 原生接管后续整库播放；JS 不再进入逐词循环（避免与原生双路发声）
         return;
       } catch (e) {
@@ -6739,12 +6790,13 @@ function App() {
       }
     }
     // 回退 1：v2.64.0 逐词专辑模式（旧 APK 热更新后无 playAlbumFile 桥接时）
-    if (listenSystemPlayerOn() && window.NativePlayer && typeof window.NativePlayer.playAlbum === 'function') {
+    if (!nativeBypassed && listenSystemPlayerOn() && window.NativePlayer && typeof window.NativePlayer.playAlbum === 'function') {
       try {
         var aCfg2 = listenCfgRef.current;
         var aName2 = (typeof listenActiveBook !== 'undefined' && listenActiveBook && listenActiveBook.name) ? listenActiveBook.name : '背群英 · 听读词库';
         window.__lastAlbumJson = buildAlbumJson(queue, aCfg2, aName2, i);
         window.NativePlayer.playAlbum(window.__lastAlbumJson);
+        armNativeWatchdog(queue, startIdx, token); // v4.0.1：原生无响应时自动回退
         return;
       } catch (e) {}
     }
@@ -7095,6 +7147,13 @@ function App() {
     // v2.61.0：原生通知栏 / 锁屏 / 耳机线控按钮回调入口（v3.9.1 统一为 onNativeMediaAction）
     try {
       window.onNativeMediaAction = function (action, payload) {
+        // v4.0.1：原生听读链路错误 → 界面可见（此前静默失败让用户以为「点了没反应」）
+        if (typeof action === 'string' && action.indexOf('listen_error:') === 0) {
+          const msg = action.slice('listen_error:'.length) || '未知原因';
+          try { appTip('系统播放通道异常（' + msg + '），即将切换到应用内播放', '听读提示', 6000); } catch (e) {}
+          try { window.__listenNativeFailed = true; } catch (e2) {}
+          return;
+        }
         // v3.9.1：原生统一播放状态快照（含 index / position / duration / paused）
         if (typeof action === 'string' && action.indexOf('playback_state:') === 0) {
           if (window.onNativePlaybackState) window.onNativePlaybackState(action.slice('playback_state:'.length));
@@ -7239,6 +7298,7 @@ function App() {
       };
       // 兼容旧原生包与既有 __nativeAudioEvent 转发链路
       window.__nativeMediaAction = function (action, payload) {
+        try { window.__listenNativeAckAt = Date.now(); } catch (e2) {}
         if (window.onNativeMediaAction) window.onNativeMediaAction(action, payload);
       };
       // v3.9.3：通知权限申请/系统设置返回后的回调
@@ -7257,6 +7317,8 @@ function App() {
     try {
       window.__nativeProgress = function (pos, dur) {
         try {
+          // v4.0.1：原生播放心跳（看门狗依据：收到进度即代表原生内核正常工作）
+          window.__listenNativeAckAt = Date.now();
           // v3.9.3：后台时跳过 UI 状态更新，避免每 500ms 触发整页 React 重渲染拖慢低端机
           if (document.hidden) return;
           setListenPos(pos);
