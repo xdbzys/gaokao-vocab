@@ -1,11 +1,11 @@
 {
-  "version": "3.9.4",
-  "versionCode": 395,
+  "version": "4.0.0",
+  "versionCode": 396,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4780008,
-  "apkSha256": "81f026f882794a9185760dd8dddabaeef2826e8e2357f835b717249ba5c5e595",
-  "changelog": "【v3.9.4】系统播控能力补齐与后台定时可靠化\n· 听读 · 系统播控再升级：支持控制中心 / 车机 / 智能手表倍速调节与队列点选，系统卡片与前端倍速、当前词实时同步\n· 听读 · 通知栏与锁屏新增实时播放进度条；控制中心拖动进度即时回传界面，暂停时系统倍速显示修正\n· 听读 · 定时关闭改由原生前台服务计时：锁屏"
+  "apkSize": 7579053,
+  "apkSha256": "ceff8db58aad64f01fc535eb174dd10cd36a1568f04875678c06a650bd2332fa",
+  "changelog": "【v4.0.0】听读内核重写为音乐播放器架构\n· 听读 · 播放内核整体重写为音乐播放器架构：每个单词是一首独立「曲目」，由 ExoPlayer 连续播放，系统不再因逐词重建播放器而判定为非音乐\n· 听读 · 接入 Media3 标准媒体会话：控制中心 / 锁屏 / 通知栏 / 蓝牙耳机 / 车机 / 手表读取的是真实"
 }

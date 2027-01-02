@@ -2499,11 +2499,11 @@ function P0() {
     sn++, _e[sn] = e.current, e.current = n;
   }
   var cn = Be(null),
-    gt = Be(null),
+    bt = Be(null),
     Sn = Be(null),
     V = Be(null);
   function ve(e, n) {
-    switch (Ye(Sn, n), Ye(gt, e), Ye(cn, null), e = n.nodeType, e) {
+    switch (Ye(Sn, n), Ye(bt, e), Ye(cn, null), e = n.nodeType, e) {
       case 9:
       case 11:
         n = (n = n.documentElement) && (n = n.namespaceURI) ? zv(n) : 0;
@@ -2523,16 +2523,16 @@ function P0() {
     Le(cn), Ye(cn, n);
   }
   function de() {
-    Le(cn), Le(gt), Le(Sn);
+    Le(cn), Le(bt), Le(Sn);
   }
   function O(e) {
     e.memoizedState !== null && Ye(V, e);
     var n = cn.current,
       t = Nv(n, e.type);
-    n !== t && (Ye(gt, e), Ye(cn, t));
+    n !== t && (Ye(bt, e), Ye(cn, t));
   }
   function M(e) {
-    gt.current === e && (Le(cn), Le(gt)), V.current === e && (Le(V), ld._currentValue = we);
+    bt.current === e && (Le(cn), Le(bt)), V.current === e && (Le(V), ld._currentValue = we);
   }
   var X = Object.prototype.hasOwnProperty,
     je = s.unstable_scheduleCallback,
@@ -2544,7 +2544,7 @@ function P0() {
     Oe = s.unstable_ImmediatePriority,
     dn = s.unstable_UserBlockingPriority,
     Ze = s.unstable_NormalPriority,
-    bt = s.unstable_LowPriority,
+    wt = s.unstable_LowPriority,
     xa = s.unstable_IdlePriority,
     Yt = s.log,
     Wi = s.unstable_setDisableYieldValue,
@@ -2555,7 +2555,7 @@ function P0() {
       Hn.onCommitFiberRoot(Vn, e, void 0, (e.current.flags & 128) === 128);
     } catch (n) {}
   }
-  function wt(e) {
+  function qt(e) {
     if (typeof Yt == "function" && Wi(e), Hn && typeof Hn.setStrictMode == "function") try {
       Hn.setStrictMode(Vn, e);
     } catch (n) {}
@@ -2919,7 +2919,7 @@ function P0() {
       return "\\" + n.charCodeAt(0).toString(16) + " ";
     });
   }
-  function qt(e, n, t, i, r, u, q, S) {
+  function ht(e, n, t, i, r, u, q, S) {
     e.name = "", q != null && typeof q != "function" && typeof q != "symbol" && typeof q != "boolean" ? e.type = q : e.removeAttribute("type"), n != null ? q === "number" ? (n === 0 && e.value === "" || e.value != n) && (e.value = "" + Mt(n)) : e.value !== "" + Mt(n) && (e.value = "" + Mt(n)) : q !== "submit" && q !== "reset" || e.removeAttribute("value"), n != null ? Lr(e, q, Mt(n)) : t != null ? Lr(e, q, Mt(t)) : i != null && e.removeAttribute("value"), r == null && u != null && (e.defaultChecked = !!u), r != null && (e.checked = r && typeof r != "function" && typeof r != "symbol"), S != null && typeof S != "function" && typeof S != "symbol" && typeof S != "boolean" ? e.name = "" + Mt(S) : e.removeAttribute("name");
   }
   function pn(e, n, t, i, r, u, q, S) {
@@ -3024,14 +3024,14 @@ function P0() {
       var t = e[zt] || null;
       e: switch (e = n.stateNode, n.type) {
         case "input":
-          if (qt(e, t.value, t.defaultValue, t.defaultValue, t.checked, t.defaultChecked, t.type, t.name), n = t.name, t.type === "radio" && n != null) {
+          if (ht(e, t.value, t.defaultValue, t.defaultValue, t.checked, t.defaultChecked, t.type, t.name), n = t.name, t.type === "radio" && n != null) {
             for (t = e; t.parentNode;) t = t.parentNode;
             for (t = t.querySelectorAll('input[name="' + xn("" + n) + '"][type="radio"]'), n = 0; n < t.length; n++) {
               var i = t[n];
               if (i !== e && i.form === e.form) {
                 var r = i[zt] || null;
                 if (!r) throw Error(d(90));
-                qt(i, r.value, r.defaultValue, r.defaultValue, r.checked, r.defaultChecked, r.type, r.name);
+                ht(i, r.value, r.defaultValue, r.defaultValue, r.checked, r.defaultChecked, r.type, r.name);
               }
             }
             for (n = 0; n < t.length; n++) i = t[n], i.form === e.form && Ji(i);
@@ -3706,7 +3706,7 @@ function P0() {
     for (; e === tr;) tr = oo[--Ua], oo[Ua] = null, ui = oo[--Ua], oo[Ua] = null;
     for (; e === lt;) lt = ra[--Ct], ra[Ct] = null, Ha = ra[--Ct], ra[Ct] = null, Pa = ra[--Ct], ra[Ct] = null;
   }
-  var ht = null,
+  var pt = null,
     zn = null,
     vn = !1,
     tt = null,
@@ -3756,7 +3756,7 @@ function P0() {
     t = i.children, typeof t != "string" && typeof t != "number" && typeof t != "bigint" || n.textContent === "" + t || i.suppressHydrationWarning === !0 || Fv(n.textContent, t) ? (i.popover != null && (hn("beforetoggle", n), hn("toggle", n)), i.onScroll != null && hn("scroll", n), i.onScrollEnd != null && hn("scrollend", n), i.onClick != null && (n.onclick = Pu), n = !0) : n = !1, n || Fi(e);
   }
   function zi(e) {
-    for (ht = e.return; ht;) switch (ht.tag) {
+    for (pt = e.return; pt;) switch (pt.tag) {
       case 3:
       case 27:
         La = !0;
@@ -3766,11 +3766,11 @@ function P0() {
         La = !1;
         return;
       default:
-        ht = ht.return;
+        pt = pt.return;
     }
   }
   function ar(e) {
-    if (e !== ht) return !1;
+    if (e !== pt) return !1;
     if (!vn) return zi(e), vn = !0, !1;
     var n = !1,
       t;
@@ -3789,11 +3789,11 @@ function P0() {
         }
         zn = null;
       }
-    } else zn = ht ? bi(e.stateNode.nextSibling) : null;
+    } else zn = pt ? bi(e.stateNode.nextSibling) : null;
     return !0;
   }
   function ro() {
-    zn = ht = null, vn = !1;
+    zn = pt = null, vn = !1;
   }
   function mi(e) {
     tt === null ? tt = [e] : tt.push(e);
@@ -4079,23 +4079,23 @@ function P0() {
     Ga = null;
   function mo(e) {
     var n = e.alternate;
-    Ye(pt, pt.current & 1), Ye(ca, e), Ga === null && (n === null || Sa.current !== null || n.memoizedState !== null) && (Ga = e);
+    Ye(vt, vt.current & 1), Ye(ca, e), Ga === null && (n === null || Sa.current !== null || n.memoizedState !== null) && (Ga = e);
   }
   function Gm(e) {
     if (e.tag === 22) {
-      if (Ye(pt, pt.current), Ye(ca, e), Ga === null) {
+      if (Ye(vt, vt.current), Ye(ca, e), Ga === null) {
         var n = e.alternate;
         n !== null && n.memoizedState !== null && (Ga = e);
       }
     } else ho();
   }
   function ho() {
-    Ye(pt, pt.current), Ye(ca, ca.current);
+    Ye(vt, vt.current), Ye(ca, ca.current);
   }
   function Mi(e) {
-    Le(ca), Ga === e && (Ga = null), Le(pt);
+    Le(ca), Ga === e && (Ga = null), Le(vt);
   }
-  var pt = Be(0);
+  var vt = Be(0);
   function Vc(e) {
     for (var n = e; n !== null;) {
       if (n.tag === 13) {
@@ -4239,7 +4239,7 @@ function P0() {
     K.H = qa;
     var n = gn !== null && gn.next !== null;
     if (da = 0, Rn = gn = Ke = null, vo = !1, _i = 0, ls = null, n) throw Error(d(300));
-    e === null || vt || (e = e.dependencies, e !== null && ft(e) && (vt = !0));
+    e === null || ft || (e = e.dependencies, e !== null && yt(e) && (ft = !0));
   }
   function xc(e, n, t, i) {
     Ke = e;
@@ -4401,7 +4401,7 @@ function P0() {
         }, H === null ? (S = H = le, q = u) : H = H.next = le, Ke.lanes |= Ce, bs |= Ce;
         J = J.next;
       } while (J !== null && J !== n);
-      if (H === null ? q = u : H.next = S, !_t(u, e.memoizedState) && (vt = !0, ye && (t = Wn, t !== null))) throw t;
+      if (H === null ? q = u : H.next = S, !_t(u, e.memoizedState) && (ft = !0, ye && (t = Wn, t !== null))) throw t;
       e.memoizedState = u, e.baseState = q, e.baseQueue = H, i.lastRenderedState = u;
     }
     return r === null && (i.lanes = 0), [e.memoizedState, i.dispatch];
@@ -4418,7 +4418,7 @@ function P0() {
       t.pending = null;
       var q = r = r.next;
       do u = e(u, q.action), q = q.next; while (q !== r);
-      _t(u, n.memoizedState) || (vt = !0), n.memoizedState = u, n.baseQueue === null && (n.baseState = u), t.lastRenderedState = u;
+      _t(u, n.memoizedState) || (ft = !0), n.memoizedState = u, n.baseQueue === null && (n.baseState = u), t.lastRenderedState = u;
     }
     return [u, i];
   }
@@ -4431,7 +4431,7 @@ function P0() {
       t = t();
     } else t = n();
     var q = !_t((gn || r).memoizedState, t);
-    if (q && (r.memoizedState = t, vt = !0), r = r.queue, Pc(kt.bind(null, i, r, e), [e]), r.getSnapshot !== n || q || Rn !== null && Rn.memoizedState.tag & 1) {
+    if (q && (r.memoizedState = t, ft = !0), r = r.queue, Pc(kt.bind(null, i, r, e), [e]), r.getSnapshot !== n || q || Rn !== null && Rn.memoizedState.tag & 1) {
       if (i.flags |= 2048, ba(9, Cc.bind(null, i, r, t, n), {
         destroy: void 0
       }, null), Dn === null) throw Error(d(349));
@@ -4472,11 +4472,11 @@ function P0() {
     if (typeof e == "function") {
       var t = e;
       if (e = t(), pi) {
-        wt(!0);
+        qt(!0);
         try {
           t();
         } finally {
-          wt(!1);
+          qt(!1);
         }
       }
     }
@@ -4692,11 +4692,11 @@ function P0() {
     var i = t.memoizedState;
     if (n !== null && jc(n, i[1])) return i[0];
     if (i = e(), pi) {
-      wt(!0);
+      qt(!0);
       try {
         e();
       } finally {
-        wt(!1);
+        qt(!1);
       }
     }
     return t.memoizedState = [i, n], i;
@@ -4705,7 +4705,7 @@ function P0() {
     return t === void 0 || da & 1073741824 ? e.memoizedState = n : (e.memoizedState = t, e = dv(), Ke.lanes |= e, bs |= e, t);
   }
   function Nc(e, n, t, i) {
-    return _t(t, n) ? t : Sa.current !== null ? (e = zc(e, t, i), _t(e, n) || (vt = !0), e) : da & 42 ? (e = dv(), Ke.lanes |= e, bs |= e, n) : (vt = !0, e.memoizedState = t);
+    return _t(t, n) ? t : Sa.current !== null ? (e = zc(e, t, i), _t(e, n) || (ft = !0), e) : da & 42 ? (e = dv(), Ke.lanes |= e, bs |= e, n) : (ft = !0, e.memoizedState = t);
   }
   function au(e, n, t, i, r) {
     var u = ue.p;
@@ -4902,11 +4902,11 @@ function P0() {
       n = n === void 0 ? null : n;
       var i = e();
       if (pi) {
-        wt(!0);
+        qt(!0);
         try {
           e();
         } finally {
-          wt(!1);
+          qt(!1);
         }
       }
       return t.memoizedState = [i, n], i;
@@ -4916,11 +4916,11 @@ function P0() {
       if (t !== void 0) {
         var r = t(n);
         if (pi) {
-          wt(!0);
+          qt(!0);
           try {
             t(n);
           } finally {
-            wt(!1);
+            qt(!1);
           }
         }
       } else r = n;
@@ -5223,7 +5223,7 @@ function P0() {
     return !1;
   }
   var wl = Error(d(461)),
-    vt = !1;
+    ft = !1;
   function ct(e, n, t, i) {
     n.child = e === null ? rr(n, null, t, i) : la(n, e.child, t, i);
   }
@@ -5234,7 +5234,7 @@ function P0() {
       var q = {};
       for (var S in i) S !== "ref" && (q[S] = i[S]);
     } else q = i;
-    return $n(n), i = kc(e, n, t, q, u, r), S = yo(), e !== null && !vt ? (Tc(e, n, r), T(e, n, r)) : (vn && S && tl(n), n.flags |= 1, ct(e, n, i, r), n.child);
+    return $n(n), i = kc(e, n, t, q, u, r), S = yo(), e !== null && !ft ? (Tc(e, n, r), T(e, n, r)) : (vn && S && tl(n), n.flags |= 1, ct(e, n, i, r), n.child);
   }
   function vu(e, n, t, i, r) {
     if (e === null) {
@@ -5250,7 +5250,7 @@ function P0() {
   function ql(e, n, t, i, r) {
     if (e !== null) {
       var u = e.memoizedProps;
-      if (to(u, i) && e.ref === n.ref) if (vt = !1, n.pendingProps = i = u, D(e, r)) e.flags & 131072 && (vt = !0);else return n.lanes = e.lanes, T(e, n, r);
+      if (to(u, i) && e.ref === n.ref) if (ft = !1, n.pendingProps = i = u, D(e, r)) e.flags & 131072 && (ft = !0);else return n.lanes = e.lanes, T(e, n, r);
     }
     return Rc(e, n, t, i, r);
   }
@@ -5292,10 +5292,10 @@ function P0() {
     }
   }
   function Rc(e, n, t, i, r) {
-    return $n(n), t = kc(e, n, t, i, void 0, r), i = yo(), e !== null && !vt ? (Tc(e, n, r), T(e, n, r)) : (vn && i && tl(n), n.flags |= 1, ct(e, n, t, r), n.child);
+    return $n(n), t = kc(e, n, t, i, void 0, r), i = yo(), e !== null && !ft ? (Tc(e, n, r), T(e, n, r)) : (vn && i && tl(n), n.flags |= 1, ct(e, n, t, r), n.child);
   }
   function Oc(e, n, t, i, r, u) {
-    return $n(n), n.updateQueue = null, t = xc(n, i, t, r), cs(e), i = yo(), e !== null && !vt ? (Tc(e, n, u), T(e, n, u)) : (vn && i && tl(n), n.flags |= 1, ct(e, n, t, u), n.child);
+    return $n(n), n.updateQueue = null, t = xc(n, i, t, r), cs(e), i = yo(), e !== null && !ft ? (Tc(e, n, u), T(e, n, u)) : (vn && i && tl(n), n.flags |= 1, ct(e, n, t, u), n.child);
   }
   function jo(e, n, t, i, r) {
     if ($n(n), n.stateNode === null) {
@@ -5317,7 +5317,7 @@ function P0() {
     } else {
       u = n.stateNode, ps(e, n), q = n.memoizedProps, ye = Vo(t, q), u.props = ye, Ce = n.pendingProps, le = u.context, J = t.contextType, H = Si, typeof J == "object" && J !== null && (H = dt(J)), S = t.getDerivedStateFromProps, (J = typeof S == "function" || typeof u.getSnapshotBeforeUpdate == "function") || typeof u.UNSAFE_componentWillReceiveProps != "function" && typeof u.componentWillReceiveProps != "function" || (q !== Ce || le !== H) && yl(n, u, i, H), Ht = !1, le = n.memoizedState, u.state = le, Yc(n, i, u, r), Wc();
       var fe = n.memoizedState;
-      q !== Ce || le !== fe || Ht || e !== null && e.dependencies !== null && ft(e.dependencies) ? (typeof S == "function" && (hs(n, t, S, i), fe = n.memoizedState), (ye = Ht || Bc(n, t, ye, i, le, fe, H) || e !== null && e.dependencies !== null && ft(e.dependencies)) ? (J || typeof u.UNSAFE_componentWillUpdate != "function" && typeof u.componentWillUpdate != "function" || (typeof u.componentWillUpdate == "function" && u.componentWillUpdate(i, fe, H), typeof u.UNSAFE_componentWillUpdate == "function" && u.UNSAFE_componentWillUpdate(i, fe, H)), typeof u.componentDidUpdate == "function" && (n.flags |= 4), typeof u.getSnapshotBeforeUpdate == "function" && (n.flags |= 1024)) : (typeof u.componentDidUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 4), typeof u.getSnapshotBeforeUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 1024), n.memoizedProps = i, n.memoizedState = fe), u.props = i, u.state = fe, u.context = H, i = ye) : (typeof u.componentDidUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 4), typeof u.getSnapshotBeforeUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 1024), i = !1);
+      q !== Ce || le !== fe || Ht || e !== null && e.dependencies !== null && yt(e.dependencies) ? (typeof S == "function" && (hs(n, t, S, i), fe = n.memoizedState), (ye = Ht || Bc(n, t, ye, i, le, fe, H) || e !== null && e.dependencies !== null && yt(e.dependencies)) ? (J || typeof u.UNSAFE_componentWillUpdate != "function" && typeof u.componentWillUpdate != "function" || (typeof u.componentWillUpdate == "function" && u.componentWillUpdate(i, fe, H), typeof u.UNSAFE_componentWillUpdate == "function" && u.UNSAFE_componentWillUpdate(i, fe, H)), typeof u.componentDidUpdate == "function" && (n.flags |= 4), typeof u.getSnapshotBeforeUpdate == "function" && (n.flags |= 1024)) : (typeof u.componentDidUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 4), typeof u.getSnapshotBeforeUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 1024), n.memoizedProps = i, n.memoizedState = fe), u.props = i, u.state = fe, u.context = H, i = ye) : (typeof u.componentDidUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 4), typeof u.getSnapshotBeforeUpdate != "function" || q === e.memoizedProps && le === e.memoizedState || (n.flags |= 1024), i = !1);
     }
     return u = i, qr(e, n), i = (n.flags & 128) !== 0, u || i ? (u = n.stateNode, t = i && typeof t.getDerivedStateFromError != "function" ? null : u.render(), n.flags |= 1, e !== null && i ? (n.child = la(n, e.child, null, r), n.child = la(n, null, t, r)) : ct(e, n, t, r), n.memoizedState = u.state, e = n.child) : e = T(e, n, r), e;
   }
@@ -5343,7 +5343,7 @@ function P0() {
       r = !1,
       u = (n.flags & 128) !== 0,
       q;
-    if ((q = u) || (q = e !== null && e.memoizedState === null ? !1 : (pt.current & 2) !== 0), q && (r = !0, n.flags &= -129), q = (n.flags & 32) !== 0, n.flags &= -33, e === null) {
+    if ((q = u) || (q = e !== null && e.memoizedState === null ? !1 : (vt.current & 2) !== 0), q && (r = !0, n.flags &= -129), q = (n.flags & 32) !== 0, n.flags &= -33, e === null) {
       if (vn) {
         if (r ? mo(n) : ho(), vn) {
           var S = zn,
@@ -5369,7 +5369,7 @@ function P0() {
                 overflow: Ha
               } : null,
               retryLane: 536870912
-            }, H = Ja(18, null, null, 0), H.stateNode = S, H.return = n, n.child = H, ht = n, zn = null, H = !0) : H = !1;
+            }, H = Ja(18, null, null, 0), H.stateNode = S, H.return = n, n.child = H, pt = n, zn = null, H = !0) : H = !1;
           }
           H || Fi(n);
         }
@@ -5392,7 +5392,7 @@ function P0() {
           source: null,
           stack: null
         }), n = o(e, n, t);
-      } else if (vt || Un(e, n, t, !1), q = (t & e.childLanes) !== 0, vt || q) {
+      } else if (ft || Un(e, n, t, !1), q = (t & e.childLanes) !== 0, ft || q) {
         if (q = Dn, q !== null) {
           if (i = t & -t, i & 42) i = 1;else switch (i) {
             case 2:
@@ -5434,7 +5434,7 @@ function P0() {
           if (i = i & (q.suspendedLanes | t) ? 0 : i, i !== 0 && i !== H.retryLane) throw H.retryLane = i, sa(e, i), ua(q, e, i), wl;
         }
         S.data === "$?" || gh(), n = o(e, n, t);
-      } else S.data === "$?" ? (n.flags |= 128, n.child = e.child, n = Cg.bind(null, e), S._reactRetry = n, n = null) : (e = H.treeContext, zn = bi(S.nextSibling), ht = n, vn = !0, tt = null, La = !1, e !== null && (ra[Ct++] = Pa, ra[Ct++] = Ha, ra[Ct++] = lt, Pa = e.id, Ha = e.overflow, lt = n), n = kl(n, i.children), n.flags |= 4096);
+      } else S.data === "$?" ? (n.flags |= 128, n.child = e.child, n = Cg.bind(null, e), S._reactRetry = n, n = null) : (e = H.treeContext, zn = bi(S.nextSibling), pt = n, vn = !0, tt = null, La = !1, e !== null && (ra[Ct++] = Pa, ra[Ct++] = Ha, ra[Ct++] = lt, Pa = e.id, Ha = e.overflow, lt = n), n = kl(n, i.children), n.flags |= 4096);
       return n;
     }
     return r ? (ho(), r = i.fallback, S = n.mode, H = e.child, J = H.sibling, i = gs(H, {
@@ -5483,7 +5483,7 @@ function P0() {
     var i = n.pendingProps,
       r = i.revealOrder,
       u = i.tail;
-    if (ct(e, n, i.children, t), i = pt.current, i & 2) i = i & 1 | 2, n.flags |= 128;else {
+    if (ct(e, n, i.children, t), i = vt.current, i & 2) i = i & 1 | 2, n.flags |= 128;else {
       if (e !== null && e.flags & 128) e: for (e = n.child; e !== null;) {
         if (e.tag === 13) e.memoizedState !== null && m(e, t, n);else if (e.tag === 19) m(e, t, n);else if (e.child !== null) {
           e.child.return = e, e = e.child;
@@ -5498,7 +5498,7 @@ function P0() {
       }
       i &= 1;
     }
-    switch (Ye(pt, i), r) {
+    switch (Ye(vt, i), r) {
       case "forwards":
         for (t = n.child, r = null; t !== null;) e = t.alternate, e !== null && Vc(e) === null && (r = t), t = t.sibling;
         t = r, t === null ? (r = n.child, n.child = null) : (r = t.sibling, t.sibling = null), f(n, !1, r, t, u);
@@ -5533,7 +5533,7 @@ function P0() {
     return n.child;
   }
   function D(e, n) {
-    return e.lanes & n ? !0 : (e = e.dependencies, !!(e !== null && ft(e)));
+    return e.lanes & n ? !0 : (e = e.dependencies, !!(e !== null && yt(e)));
   }
   function Y(e, n, t) {
     switch (n.tag) {
@@ -5561,7 +5561,7 @@ function P0() {
           if (i) return w(e, n, t);
           n.flags |= 128;
         }
-        if (r = n.memoizedState, r !== null && (r.rendering = null, r.tail = null, r.lastEffect = null), Ye(pt, pt.current), i) break;
+        if (r = n.memoizedState, r !== null && (r.rendering = null, r.tail = null, r.lastEffect = null), Ye(vt, vt.current), i) break;
         return null;
       case 22:
       case 23:
@@ -5573,11 +5573,11 @@ function P0() {
   }
   function _(e, n, t) {
     if (e !== null) {
-      if (e.memoizedProps !== n.pendingProps) vt = !0;else {
-        if (!D(e, t) && !(n.flags & 128)) return vt = !1, Y(e, n, t);
-        vt = !!(e.flags & 131072);
+      if (e.memoizedProps !== n.pendingProps) ft = !0;else {
+        if (!D(e, t) && !(n.flags & 128)) return ft = !1, Y(e, n, t);
+        ft = !!(e.flags & 131072);
       }
-    } else vt = !1, vn && n.flags & 1048576 && nl(n, ui, n.index);
+    } else ft = !1, vn && n.flags & 1048576 && nl(n, ui, n.index);
     switch (n.lanes = 0, n.tag) {
       case 16:
         e: {
@@ -5619,7 +5619,7 @@ function P0() {
             } else if (u !== i) {
               i = Jt(Error(d(424)), n), mi(i), n = Va(e, n, u, t);
               break e;
-            } else for (zn = bi(n.stateNode.containerInfo.firstChild), ht = n, vn = !0, tt = null, La = !0, t = rr(n, null, u, t), n.child = t; t;) t.flags = t.flags & -3 | 4096, t = t.sibling;
+            } else for (zn = bi(n.stateNode.containerInfo.firstChild), pt = n, vn = !0, tt = null, La = !0, t = rr(n, null, u, t), n.child = t; t;) t.flags = t.flags & -3 | 4096, t = t.sibling;
           } else {
             if (ro(), u === i) {
               n = T(e, n, t);
@@ -5633,11 +5633,11 @@ function P0() {
       case 26:
         return qr(e, n), e === null ? (t = Ov(n.type, null, n.pendingProps, null)) ? n.memoizedState = t : vn || (t = n.type, e = n.pendingProps, i = Su(Sn.current).createElement(t), i[rt] = n, i[zt] = e, Lt(i, t, e), mt(i), n.stateNode = i) : n.memoizedState = Ov(n.type, e.memoizedProps, n.pendingProps, e.memoizedState), null;
       case 27:
-        return O(n), e === null && vn && (i = n.stateNode = _v(n.type, n.pendingProps, Sn.current), ht = n, La = !0, zn = bi(i.firstChild)), i = n.pendingProps.children, e !== null || vn ? ct(e, n, i, t) : n.child = la(n, null, i, t), qr(e, n), n.child;
+        return O(n), e === null && vn && (i = n.stateNode = _v(n.type, n.pendingProps, Sn.current), pt = n, La = !0, zn = bi(i.firstChild)), i = n.pendingProps.children, e !== null || vn ? ct(e, n, i, t) : n.child = la(n, null, i, t), qr(e, n), n.child;
       case 5:
-        return e === null && vn && ((r = i = zn) && (i = Lg(i, n.type, n.pendingProps, La), i !== null ? (n.stateNode = i, ht = n, zn = bi(i.firstChild), La = !1, r = !0) : r = !1), r || Fi(n)), O(n), r = n.type, u = n.pendingProps, q = e !== null ? e.memoizedProps : null, i = u.children, Fh(r, u) ? i = null : q !== null && Fh(r, q) && (n.flags |= 32), n.memoizedState !== null && (r = kc(e, n, Zm, null, null, t), ld._currentValue = r), qr(e, n), ct(e, n, i, t), n.child;
+        return e === null && vn && ((r = i = zn) && (i = Lg(i, n.type, n.pendingProps, La), i !== null ? (n.stateNode = i, pt = n, zn = bi(i.firstChild), La = !1, r = !0) : r = !1), r || Fi(n)), O(n), r = n.type, u = n.pendingProps, q = e !== null ? e.memoizedProps : null, i = u.children, Fh(r, u) ? i = null : q !== null && Fh(r, q) && (n.flags |= 32), n.memoizedState !== null && (r = kc(e, n, Zm, null, null, t), ld._currentValue = r), qr(e, n), ct(e, n, i, t), n.child;
       case 6:
-        return e === null && vn && ((e = t = zn) && (t = Gg(t, n.pendingProps, La), t !== null ? (n.stateNode = t, ht = n, zn = null, e = !0) : e = !1), e || Fi(n)), null;
+        return e === null && vn && ((e = t = zn) && (t = Gg(t, n.pendingProps, La), t !== null ? (n.stateNode = t, pt = n, zn = null, e = !0) : e = !1), e || Fi(n)), null;
       case 13:
         return Lc(e, n, t);
       case 4:
@@ -5746,7 +5746,7 @@ function P0() {
     }
     e !== null && En(n, e, t, i), n.flags |= 262144;
   }
-  function ft(e) {
+  function yt(e) {
     for (e = e.firstContext; e !== null;) {
       if (!_t(e.context._currentValue, e.memoizedValue)) return !0;
       e = e.next;
@@ -6266,7 +6266,7 @@ function P0() {
     var n = e.alternate;
     n !== null && (e.alternate = null, Zp(n)), e.child = null, e.deletions = null, e.sibling = null, e.tag === 5 && (n = e.stateNode, n !== null && Ki(n)), e.stateNode = null, e.return = null, e.dependencies = null, e.memoizedProps = null, e.memoizedState = null, e.pendingProps = null, e.stateNode = null, e.updateQueue = null;
   }
-  var yt = null,
+  var gt = null,
     Na = !1;
   function To(e, n, t) {
     for (t = t.child; t !== null;) Jp(e, n, t), t = t.sibling;
@@ -6281,31 +6281,31 @@ function P0() {
         break;
       case 27:
         it || za(t, n);
-        var i = yt,
+        var i = gt,
           r = Na;
-        for (yt = t.stateNode, To(e, n, t), t = t.stateNode, n = t.attributes; n.length;) t.removeAttributeNode(n[0]);
-        Ki(t), yt = i, Na = r;
+        for (gt = t.stateNode, To(e, n, t), t = t.stateNode, n = t.attributes; n.length;) t.removeAttributeNode(n[0]);
+        Ki(t), gt = i, Na = r;
         break;
       case 5:
         it || za(t, n);
       case 6:
-        r = yt;
+        r = gt;
         var u = Na;
-        if (yt = null, To(e, n, t), yt = r, Na = u, yt !== null) if (Na) try {
-          e = yt, i = t.stateNode, e.nodeType === 8 ? e.parentNode.removeChild(i) : e.removeChild(i);
+        if (gt = null, To(e, n, t), gt = r, Na = u, gt !== null) if (Na) try {
+          e = gt, i = t.stateNode, e.nodeType === 8 ? e.parentNode.removeChild(i) : e.removeChild(i);
         } catch (q) {
           Mn(t, n, q);
         } else try {
-          yt.removeChild(t.stateNode);
+          gt.removeChild(t.stateNode);
         } catch (q) {
           Mn(t, n, q);
         }
         break;
       case 18:
-        yt !== null && (Na ? (n = yt, t = t.stateNode, n.nodeType === 8 ? Nh(n.parentNode, t) : n.nodeType === 1 && Nh(n, t), md(n)) : Nh(yt, t.stateNode));
+        gt !== null && (Na ? (n = gt, t = t.stateNode, n.nodeType === 8 ? Nh(n.parentNode, t) : n.nodeType === 1 && Nh(n, t), md(n)) : Nh(gt, t.stateNode));
         break;
       case 4:
-        i = yt, r = Na, yt = t.stateNode.containerInfo, Na = !0, To(e, n, t), yt = i, Na = r;
+        i = gt, r = Na, gt = t.stateNode.containerInfo, Na = !0, To(e, n, t), gt = i, Na = r;
         break;
       case 0:
       case 11:
@@ -6363,19 +6363,19 @@ function P0() {
         switch (S.tag) {
           case 27:
           case 5:
-            yt = S.stateNode, Na = !1;
+            gt = S.stateNode, Na = !1;
             break e;
           case 3:
-            yt = S.stateNode.containerInfo, Na = !0;
+            gt = S.stateNode.containerInfo, Na = !0;
             break e;
           case 4:
-            yt = S.stateNode.containerInfo, Na = !0;
+            gt = S.stateNode.containerInfo, Na = !0;
             break e;
         }
         S = S.return;
       }
-      if (yt === null) throw Error(d(160));
-      Jp(u, q, r), yt = null, Na = !1, u = r.alternate, u !== null && (u.return = null), r.return = null;
+      if (gt === null) throw Error(d(160));
+      Jp(u, q, r), gt = null, Na = !1, u = r.alternate, u !== null && (u.return = null), r.return = null;
     }
     if (n.subtreeFlags & 13878) for (n = n.child; n !== null;) $p(n, e), n = n.sibling;
   }
@@ -7119,7 +7119,7 @@ function P0() {
         if (e && n.stateNode != null) e.memoizedProps !== i && Co(n);else {
           if (typeof i != "string" && n.stateNode === null) throw Error(d(166));
           if (e = Sn.current, ar(n)) {
-            if (e = n.stateNode, t = n.memoizedProps, i = null, r = ht, r !== null) switch (r.tag) {
+            if (e = n.stateNode, t = n.memoizedProps, i = null, r = pt, r !== null) switch (r.tag) {
               case 27:
               case 5:
                 i = r.memoizedProps;
@@ -7152,13 +7152,13 @@ function P0() {
       case 10:
         return Ne(n.type), et(n), null;
       case 19:
-        if (Le(pt), r = n.memoizedState, r === null) return et(n), null;
+        if (Le(vt), r = n.memoizedState, r === null) return et(n), null;
         if (i = (n.flags & 128) !== 0, u = r.rendering, u === null) {
           if (i) Xc(r, !1);else {
             if (ot !== 0 || e !== null && e.flags & 128) for (e = n.child; e !== null;) {
               if (u = Vc(e), u !== null) {
                 for (n.flags |= 128, Xc(r, !1), e = u.updateQueue, n.updateQueue = e, wu(n, e), n.subtreeFlags = 0, e = t, t = n.child; t !== null;) sv(t, e), t = t.sibling;
-                return Ye(pt, pt.current & 1 | 2), n.child;
+                return Ye(vt, vt.current & 1 | 2), n.child;
               }
               e = e.sibling;
             }
@@ -7170,7 +7170,7 @@ function P0() {
           } else 2 * ze() - r.renderingStartTime > qu && t !== 536870912 && (n.flags |= 128, i = !0, Xc(r, !1), n.lanes = 4194304);
           r.isBackwards ? (u.sibling = n.child, n.child = u) : (e = r.last, e !== null ? e.sibling = u : n.child = u, r.last = u);
         }
-        return r.tail !== null ? (n = r.tail, r.rendering = n, r.tail = n.sibling, r.renderingStartTime = ze(), n.sibling = null, e = pt.current, Ye(pt, i ? e & 1 | 2 : e & 1), n) : (et(n), null);
+        return r.tail !== null ? (n = r.tail, r.rendering = n, r.tail = n.sibling, r.renderingStartTime = ze(), n.sibling = null, e = vt.current, Ye(vt, i ? e & 1 | 2 : e & 1), n) : (et(n), null);
       case 22:
       case 23:
         return Mi(n), ol(), i = n.memoizedState !== null, e !== null ? e.memoizedState !== null !== i && (n.flags |= 8192) : i && (n.flags |= 8192), i ? t & 536870912 && !(n.flags & 128) && (et(n), n.subtreeFlags & 6 && (n.flags |= 8192)) : et(n), t = n.updateQueue, t !== null && wu(n, t.retryQueue), t = null, e !== null && e.memoizedState !== null && e.memoizedState.cachePool !== null && (t = e.memoizedState.cachePool.pool), i = null, n.memoizedState !== null && n.memoizedState.cachePool !== null && (i = n.memoizedState.cachePool.pool), i !== t && (n.flags |= 2048), e !== null && Le(In), null;
@@ -7198,7 +7198,7 @@ function P0() {
         }
         return e = n.flags, e & 65536 ? (n.flags = e & -65537 | 128, n) : null;
       case 19:
-        return Le(pt), null;
+        return Le(vt), null;
       case 4:
         return de(), null;
       case 10:
@@ -7231,7 +7231,7 @@ function P0() {
         Mi(n);
         break;
       case 19:
-        Le(pt);
+        Le(vt);
         break;
       case 10:
         Ne(n.type);
@@ -8649,7 +8649,7 @@ function P0() {
               fe !== Ce && Pn(e, n, le, fe, i, Ce);
           }
         }
-        qt(e, q, S, H, J, ye, u, r);
+        ht(e, q, S, H, J, ye, u, r);
         return;
       case "select":
         fe = q = S = le = null;
@@ -9515,7 +9515,7 @@ function P0() {
           case dn:
             return 8;
           case Ze:
-          case bt:
+          case wt:
             return 32;
           case xa:
             return 268435456;
@@ -19213,9 +19213,9 @@ function H0() {
     }, _callee9);
   }));
 }
-var ei = "3.9.4";
+var ei = "4.0.0";
 var bf = [];
-var ja = 395,
+var ja = 396,
   L0 = [{
     name: "Gitee 镜像（国内最快、随构建更新）",
     url: "https://gitee.com/xdbzys/app/raw/master/gaokao-vocab.apk"
@@ -25155,7 +25155,7 @@ function uq() {
     Ye = _I$useState22[1],
     _I$useState23 = I.useState(0),
     cn = _I$useState23[0],
-    gt = _I$useState23[1],
+    bt = _I$useState23[1],
     Sn = I.useRef(null),
     V = I.useRef(0),
     ve = I.useRef(null),
@@ -25177,7 +25177,7 @@ function uq() {
     dn = _I$useState27[1],
     _I$useState28 = I.useState(!1),
     Ze = _I$useState28[0],
-    bt = _I$useState28[1],
+    wt = _I$useState28[1],
     _I$useState29 = I.useState(0),
     xa = _I$useState29[0],
     Yt = _I$useState29[1],
@@ -25188,7 +25188,7 @@ function uq() {
     Hn = _I$useState31[0],
     _o = _I$useState31[1],
     _I$useState32 = I.useState(!0),
-    wt = _I$useState32[0],
+    qt = _I$useState32[0],
     Ft = _I$useState32[1],
     _I$useState33 = I.useState(1),
     Hr = _I$useState33[0],
@@ -25219,7 +25219,7 @@ function uq() {
         var o = window.NativeVoice;
         if (!o) return;
         if (o.offlineEnabled) try {
-          bt(!!o.offlineEnabled());
+          wt(!!o.offlineEnabled());
         } catch (m) {}
         if (o.offlineBytes) try {
           Yt(Number(o.offlineBytes()) || 0);
@@ -25240,7 +25240,7 @@ function uq() {
         return;
       }
       var m = !Ze;
-      if (o.setOffline(m), bt(m), m) {
+      if (o.setOffline(m), wt(m), m) {
         var f = o.requestOffline ? o.requestOffline() : !1;
         dn(f ? "downloading:1/3" : "queued"), f || en("已开启。开始播放后会自动下载离线包（约 16MB，仅首次）。", "离线语音");
       } else dn(""), Yt(0), Vn(0), en("已关闭，离线语音已删除，空间已释放。中文改为从云端获取。", "离线语音");
@@ -25251,7 +25251,7 @@ function uq() {
     try {
       var o = window.NativeVoice;
       if (!o) return;
-      !Ze && o.setOffline && (o.setOffline(!0), bt(!0));
+      !Ze && o.setOffline && (o.setOffline(!0), wt(!0));
       var m = o.requestOffline ? o.requestOffline() : !1;
       dn(m ? "downloading:1/3" : "queued"), en(m ? "已开始下载，进度显示在这里。" : "已排队，开始播放时会自动下载。", "离线语音"), Bs();
     } catch (f) {}
@@ -25259,7 +25259,7 @@ function uq() {
   function Vi() {
     try {
       var o = window.NativeVoice;
-      o && o.setOffline && o.setOffline(!1), o && o.clearOffline && o.clearOffline(), bt(!1), dn(""), Yt(0), Vn(0), en("离线语音已删除，空间已释放。", "离线语音"), Bs();
+      o && o.setOffline && o.setOffline(!1), o && o.clearOffline && o.clearOffline(), wt(!1), dn(""), Yt(0), Vn(0), en("离线语音已删除，空间已释放。", "离线语音"), Bs();
     } catch (m) {}
   }
   var _I$useState41 = I.useState(!1),
@@ -25319,7 +25319,7 @@ function uq() {
   var Dt = I.useRef(0),
     aa = I.useRef(Xe),
     xn = I.useRef([]),
-    qt = I.useRef(0),
+    ht = I.useRef(0),
     pn = I.useRef(!1),
     Lr = I.useRef(null),
     Xi = I.useRef(null),
@@ -25749,7 +25749,7 @@ function uq() {
     tl = _I$useState119[1],
     _I$useState120 = I.useState(0),
     al = _I$useState120[0],
-    ht = _I$useState120[1],
+    pt = _I$useState120[1],
     _I$useState121 = I.useState("months"),
     zn = _I$useState121[0],
     vn = _I$useState121[1],
@@ -25831,7 +25831,7 @@ function uq() {
     ho = _I$useState138[0],
     Mi = _I$useState138[1],
     _I$useState139 = I.useState(""),
-    pt = _I$useState139[0],
+    vt = _I$useState139[0],
     Vc = _I$useState139[1],
     _I$useState140 = I.useState(function () {
       try {
@@ -26171,7 +26171,7 @@ function uq() {
   }, [ce, xt, Xe.shuffle]), I.useEffect(function () {
     Cn || (xn.current = Ot);
   }, [Ot, Cn]), I.useEffect(function () {
-    Ot.length && qt.current >= Ot.length && (qt.current = 0, Tt(0));
+    Ot.length && ht.current >= Ot.length && (ht.current = 0, Tt(0));
   }, [Ot.length]);
   var Km = {
     enRepeat: 1,
@@ -26188,12 +26188,10 @@ function uq() {
         var o = xn.current || [];
         if (!o.length) return;
         var m = aa.current,
-          f = typeof Xn != "undefined" && Xn && Xn.name ? Xn.name : "背群英 · 听读词库";
-        try {
-          ue("已应用新设置，正在按新参数播放词库…");
-        } catch (w) {}
-        window.__lastAlbumJson = gn(o, m, f), window.NativePlayer.playAlbumFile(window.__lastAlbumJson);
-      } catch (w) {}
+          f = typeof Xn != "undefined" && Xn && Xn.name ? Xn.name : "背群英 · 听读词库",
+          w = ht.current || 0;
+        window.__lastAlbumJson = gn(o, m, f, w), window.NativePlayer.playAlbumFile(window.__lastAlbumJson);
+      } catch (T) {}
     },
     In = function In(o) {
       ic(function (w) {
@@ -26341,7 +26339,7 @@ function uq() {
               f = Dt.current + 1;
               Dt.current = f, xn.current = o;
               w = m;
-              if (!(w >= o.length && (w = 0), w < 0 && (w = 0), qt.current = w, Tt(w), Vt.current = !1, zr(!1), ai(!1), pn.current = !0, va(!0), Hi(!0), ls(), Ia() && window.NativePlayer && typeof window.NativePlayer.playAlbumFile == "function")) {
+              if (!(w >= o.length && (w = 0), w < 0 && (w = 0), ht.current = w, Tt(w), Vt.current = !1, zr(!1), ai(!1), pn.current = !0, va(!0), Hi(!0), ls(), Ia() && window.NativePlayer && typeof window.NativePlayer.playAlbumFile == "function")) {
                 _context20.n = 4;
                 break;
               }
@@ -26386,7 +26384,7 @@ function uq() {
             case 9:
               return _context20.a(3, 16);
             case 10:
-              qt.current = w;
+              ht.current = w;
               Tt(w);
               _context20.n = 11;
               return Zw(o[w], ne, f, Dt);
@@ -26432,49 +26430,49 @@ function uq() {
       }
       var o = xn.current && xn.current.length ? xn.current : Ot;
       if (!o.length) return;
-      var m = qt.current;
+      var m = ht.current;
       m >= o.length && (m = 0), Rn(o, m);
     },
     Bi = function Bi() {
       var o = xn.current && xn.current.length ? xn.current : Ot;
       if (!o.length) return;
       var m = pn.current;
-      var f = qt.current + 1;
+      var f = ht.current + 1;
       if (f >= o.length && (f = aa.current.loop === "list" ? 0 : o.length - 1), m && Ia() && window.NativePlayer && typeof window.NativePlayer.seekAlbum == "function") {
-        qt.current = f, Tt(f);
+        ht.current = f, Tt(f);
         try {
           window.NativePlayer.seekAlbum(f);
         } catch (w) {}
         return;
       }
-      Dt.current += 1, gd(), qt.current = f, Tt(f), va(!1), pn.current = !1, m && Rn(o, f);
+      Dt.current += 1, gd(), ht.current = f, Tt(f), va(!1), pn.current = !1, m && Rn(o, f);
     },
     pi = function pi() {
       var o = xn.current && xn.current.length ? xn.current : Ot;
       if (!o.length) return;
       var m = pn.current;
-      var f = qt.current - 1;
+      var f = ht.current - 1;
       if (f < 0 && (f = aa.current.loop === "list" ? o.length - 1 : 0), m && Ia() && window.NativePlayer && typeof window.NativePlayer.seekAlbum == "function") {
-        qt.current = f, Tt(f);
+        ht.current = f, Tt(f);
         try {
           window.NativePlayer.seekAlbum(f);
         } catch (w) {}
         return;
       }
-      Dt.current += 1, gd(), qt.current = f, Tt(f), va(!1), pn.current = !1, m && Rn(o, f);
+      Dt.current += 1, gd(), ht.current = f, Tt(f), va(!1), pn.current = !1, m && Rn(o, f);
     },
     sl = function sl(o) {
       var m = xn.current && xn.current.length ? xn.current : Ot;
       if (!m.length || o < 0 || o >= m.length) return;
       var f = pn.current;
       if (f && Ia() && window.NativePlayer && typeof window.NativePlayer.seekAlbum == "function") {
-        qt.current = o, Tt(o);
+        ht.current = o, Tt(o);
         try {
           window.NativePlayer.seekAlbum(o);
         } catch (w) {}
         return;
       }
-      Dt.current += 1, gd(), qt.current = o, Tt(o), va(!1), pn.current = !1, f && Rn(m, o);
+      Dt.current += 1, gd(), ht.current = o, Tt(o), va(!1), pn.current = !1, f && Rn(m, o);
     };
   I.useEffect(function () {
     z === "learn" && pn.current && hi();
@@ -26580,7 +26578,7 @@ function uq() {
           var m = typeof o == "string" ? JSON.parse(o) : o;
           if (!m || typeof m != "object") return;
           if (typeof m.index == "number" && m.index >= 0) {
-            qt.current = m.index;
+            ht.current = m.index;
             try {
               Tt(m.index);
             } catch (T) {}
@@ -26684,7 +26682,7 @@ function uq() {
         if (typeof o == "string" && o.indexOf("album_index:") === 0) {
           var w = parseInt(o.slice(12), 10);
           if (!isNaN(w)) {
-            qt.current = w;
+            ht.current = w;
             try {
               Tt(w);
             } catch (T) {}
@@ -26845,10 +26843,10 @@ function uq() {
       } catch (m) {}
     },
     xc = function xc(o) {
-      Te.current = !0, je.current = o, Ye(!0), gt(o);
+      Te.current = !0, je.current = o, Ye(!0), bt(o);
     },
     Zm = function Zm(o) {
-      je.current = o, gt(o), Te.current || cs(o);
+      je.current = o, bt(o), Te.current || cs(o);
     },
     yo = function yo() {
       Te.current && (Te.current = !1, Ye(!1), cs(Math.max(0, Math.round(je.current))));
@@ -27317,8 +27315,8 @@ function uq() {
           Ve = new Set([re.toLowerCase()]),
           Ne = function Ne(En, Un) {
             if (Un.length >= 3) return;
-            var ft = String(En.term || "").toLowerCase();
-            !ft || ft === re.toLowerCase() || Ve.has(ft) || (Ve.add(ft), Un.push(En.term));
+            var yt = String(En.term || "").toLowerCase();
+            !yt || yt === re.toLowerCase() || Ve.has(yt) || (Ve.add(yt), Un.push(En.term));
           };
         var bn = [];
         if (w === "hard") {
@@ -27330,8 +27328,8 @@ function uq() {
             Ne(_Un, bn);
           }
           if (bn.length < 3) {
-            for (var _iterator28 = _createForOfIteratorHelperLoose(Ba(f.filter(function (ft) {
-                return ft.id !== o.id && Fr(ft.pos) === T;
+            for (var _iterator28 = _createForOfIteratorHelperLoose(Ba(f.filter(function (yt) {
+                return yt.id !== o.id && Fr(yt.pos) === T;
               }))), _step28; !(_step28 = _iterator28()).done;) {
               var Un = _step28.value;
               Ne(Un, bn);
@@ -27344,16 +27342,16 @@ function uq() {
             _Un2 = new Set(Br(re, f).map(function ($n) {
               return $n.term.toLowerCase();
             })),
-            ft = f.filter(function ($n) {
+            yt = f.filter(function ($n) {
               return $n.id !== o.id && $n.term && !_En.has($n.term.toLowerCase()) && !_Un2.has($n.term.toLowerCase());
             });
-          for (var _iterator29 = _createForOfIteratorHelperLoose(Ba(ft.filter(function (dt) {
+          for (var _iterator29 = _createForOfIteratorHelperLoose(Ba(yt.filter(function (dt) {
               return Fr(dt.pos) !== T;
             }))), _step29; !(_step29 = _iterator29()).done;) {
             var $n = _step29.value;
             Ne($n, bn);
           }
-          for (var _iterator30 = _createForOfIteratorHelperLoose(Ba(ft)), _step30; !(_step30 = _iterator30()).done;) {
+          for (var _iterator30 = _createForOfIteratorHelperLoose(Ba(yt)), _step30; !(_step30 = _iterator30()).done;) {
             var _$n = _step30.value;
             Ne(_$n, bn);
           }
@@ -28630,7 +28628,7 @@ function uq() {
       }, _callee29, null, [[1, 3, 4, 5]]);
     }));
   }
-  function vt() {
+  function ft() {
     return $e(this, null, /*#__PURE__*/_regenerator().m(function _callee30() {
       return _regenerator().w(function (_context32) {
         while (1) switch (_context32.n) {
@@ -28736,7 +28734,7 @@ function uq() {
     }
     return $e(this, null, /*#__PURE__*/_regenerator().m(function _callee34() {
       var _this3 = this;
-      var f, m, w, D, Y, _, $, ne, re, Ve, Ne, bn, En, Un, ft, $n, dt, Vr, Et, _Et, _w9, _t46, _t47;
+      var f, m, w, D, Y, _, $, ne, re, Ve, Ne, bn, En, Un, yt, $n, dt, Vr, Et, _Et, _w9, _t46, _t47;
       return _regenerator().w(function (_context36) {
         while (1) switch (_context36.p = _context36.n) {
           case 0:
@@ -28887,7 +28885,7 @@ function uq() {
             console.log("[Update] baseline=", ne, "hasUpdate=", re, "pkgOutdated=", Ve);
             Ne = f.changelog || f.updateLog || "";
             bn = f.version || f.versionCode;
-            En = re && (f.changelog || f.updateLog) || Ne, Un = re ? f.version || f.versionCode : bn, ft = f.apkUrl || f.appUrl || "", $n = wf(f) && !!(f.apkUrl || f.appUrl || f.apkUrlCdn), dt = {
+            En = re && (f.changelog || f.updateLog) || Ne, Un = re ? f.version || f.versionCode : bn, yt = f.apkUrl || f.appUrl || "", $n = wf(f) && !!(f.apkUrl || f.appUrl || f.apkUrlCdn), dt = {
               pkgOutdated: Ve,
               nativeCode: Y,
               nativeName: _,
@@ -28915,8 +28913,8 @@ function uq() {
               versionCode: f.versionCode,
               updateLog: En,
               changelog: En,
-              apkUrl: ft,
-              appUrl: ft,
+              apkUrl: yt,
+              appUrl: yt,
               apkUrlCdn: f.apkUrlCdn || "",
               apkSha256: f.apkSha256 || "",
               apkSize: f.apkSize || 0,
@@ -29526,7 +29524,7 @@ function uq() {
             }), a.jsx("button", {
               className: "smallBtn",
               disabled: ga,
-              onClick: vt,
+              onClick: ft,
               children: "清除联网缓存"
             }), a.jsxs("span", {
               className: "muted netEnrichCount",
@@ -32941,13 +32939,13 @@ function uq() {
             children: [a.jsx("button", {
               className: nl === "synonym" ? "active" : "",
               onClick: function onClick() {
-                tl("synonym"), ht(0);
+                tl("synonym"), pt(0);
               },
               children: "同义词"
             }), a.jsx("button", {
               className: nl === "antonym" ? "active" : "",
               onClick: function onClick() {
-                tl("antonym"), ht(0);
+                tl("antonym"), pt(0);
               },
               children: "反义词"
             })]
@@ -33030,7 +33028,7 @@ function uq() {
               children: [a.jsxs("button", {
                 className: "primary",
                 onClick: function onClick() {
-                  return ht(function (o) {
+                  return pt(function (o) {
                     return (o - 1 + jo.length) % jo.length;
                   });
                 },
@@ -33040,7 +33038,7 @@ function uq() {
               }), a.jsxs("button", {
                 className: "primary",
                 onClick: function onClick() {
-                  return ht(function (o) {
+                  return pt(function (o) {
                     return (o + 1) % jo.length;
                   });
                 },
@@ -36256,8 +36254,8 @@ function uq() {
                   }), a.jsx("div", {
                     className: "detailTagWrap",
                     children: _.words.slice(0, 12).map(function (ne, re) {
-                      var Ve = kt.find(function (ft) {
-                        return ft.term.toLowerCase() === ne.toLowerCase();
+                      var Ve = kt.find(function (yt) {
+                        return yt.term.toLowerCase() === ne.toLowerCase();
                       });
                       var Ne = Ve && vd(Ve.term, _a(Ve.meaning), Ve.pos, Ve.meaningFull || Ve.meaning) || "";
                       var bn = Ne.indexOf("——");
@@ -58404,7 +58402,7 @@ function Qq() {
             var ve;
             return V && V.state ? (V.total_in = V.total_out = 0, V.data_type = E, (ve = V.state).pending = 0, ve.pending_out = 0, ve.wrap < 0 && (ve.wrap = -ve.wrap), ve.status = ve.wrap ? G : me, V.adler = ve.wrap === 2 ? 0 : 1, ve.last_flush = C, h._tr_init(ve), k) : Pe(V, z);
           }
-          function gt(V) {
+          function bt(V) {
             var ve = cn(V);
             return ve === k && function (de) {
               de.window_size = 2 * de.w_size, R(de.head), de.max_lazy_match = v[de.level].max_lazy, de.good_match = v[de.level].good_length, de.nice_match = v[de.level].nice_length, de.max_chain_length = v[de.level].max_chain, de.strstart = 0, de.block_start = 0, de.lookahead = 0, de.insert = 0, de.match_length = de.prev_length = K - 1, de.match_available = 0, de.ins_h = 0;
@@ -58416,7 +58414,7 @@ function Qq() {
             if (ve === j && (ve = 6), O < 0 ? (je = 0, O = -O) : 15 < O && (je = 2, O -= 16), M < 1 || W < M || de !== N || O < 8 || 15 < O || ve < 0 || 9 < ve || X < 0 || F < X) return Pe(V, z);
             O === 8 && (O = 9);
             var Te = new Ye();
-            return (V.state = Te).strm = V, Te.wrap = je, Te.gzhead = null, Te.w_bits = O, Te.w_size = 1 << Te.w_bits, Te.w_mask = Te.w_size - 1, Te.hash_bits = M + 7, Te.hash_size = 1 << Te.hash_bits, Te.hash_mask = Te.hash_size - 1, Te.hash_shift = ~~((Te.hash_bits + K - 1) / K), Te.window = new y.Buf8(2 * Te.w_size), Te.head = new y.Buf16(Te.hash_size), Te.prev = new y.Buf16(Te.w_size), Te.lit_bufsize = 1 << M + 6, Te.pending_buf_size = 4 * Te.lit_bufsize, Te.pending_buf = new y.Buf8(Te.pending_buf_size), Te.d_buf = 1 * Te.lit_bufsize, Te.l_buf = 3 * Te.lit_bufsize, Te.level = ve, Te.strategy = X, Te.method = de, gt(V);
+            return (V.state = Te).strm = V, Te.wrap = je, Te.gzhead = null, Te.w_bits = O, Te.w_size = 1 << Te.w_bits, Te.w_mask = Te.w_size - 1, Te.hash_bits = M + 7, Te.hash_size = 1 << Te.hash_bits, Te.hash_mask = Te.hash_size - 1, Te.hash_shift = ~~((Te.hash_bits + K - 1) / K), Te.window = new y.Buf8(2 * Te.w_size), Te.head = new y.Buf16(Te.hash_size), Te.prev = new y.Buf16(Te.w_size), Te.lit_bufsize = 1 << M + 6, Te.pending_buf_size = 4 * Te.lit_bufsize, Te.pending_buf = new y.Buf8(Te.pending_buf_size), Te.d_buf = 1 * Te.lit_bufsize, Te.l_buf = 3 * Te.lit_bufsize, Te.level = ve, Te.strategy = X, Te.method = de, bt(V);
           }
           v = [new Le(0, 0, 0, 0, function (V, ve) {
             var de = 65535;
@@ -58432,7 +58430,7 @@ function Qq() {
             return V.insert = 0, ve === P ? (Q(V, !0), V.strm.avail_out === 0 ? ge : ce) : (V.strstart > V.block_start && (Q(V, !1), V.strm.avail_out), x);
           }), new Le(4, 4, 8, 4, sn), new Le(4, 5, 16, 8, sn), new Le(4, 6, 32, 32, sn), new Le(4, 4, 16, 16, Be), new Le(8, 16, 32, 32, Be), new Le(8, 16, 128, 128, Be), new Le(8, 32, 128, 256, Be), new Le(32, 128, 258, 1024, Be), new Le(32, 258, 258, 4096, Be)], p.deflateInit = function (V, ve) {
             return Sn(V, ve, N, 15, 8, 0);
-          }, p.deflateInit2 = Sn, p.deflateReset = gt, p.deflateResetKeep = cn, p.deflateSetHeader = function (V, ve) {
+          }, p.deflateInit2 = Sn, p.deflateReset = bt, p.deflateResetKeep = cn, p.deflateSetHeader = function (V, ve) {
             return V && V.state ? V.state.wrap !== 2 ? z : (V.state.gzhead = ve, k) : z;
           }, p.deflate = function (V, ve) {
             var de, O, M, X;
@@ -58684,7 +58682,7 @@ function Qq() {
               Le,
               Ye,
               cn,
-              gt,
+              bt,
               Sn,
               V,
               ve,
@@ -58938,7 +58936,7 @@ function Qq() {
                   be--, L += he[ce++] << Q, Q += 8;
                 }
                 if (Le && !(240 & Le)) {
-                  for (cn = Be, gt = Le, Sn = Ye; Le = (M = x.lencode[Sn + ((L & (1 << cn + gt) - 1) >> cn)]) >>> 16 & 255, Ye = 65535 & M, !(cn + (Be = M >>> 24) <= Q);) {
+                  for (cn = Be, bt = Le, Sn = Ye; Le = (M = x.lencode[Sn + ((L & (1 << cn + bt) - 1) >> cn)]) >>> 16 & 255, Ye = 65535 & M, !(cn + (Be = M >>> 24) <= Q);) {
                     if (be === 0) break e;
                     be--, L += he[ce++] << Q, Q += 8;
                   }
@@ -58972,7 +58970,7 @@ function Qq() {
                   be--, L += he[ce++] << Q, Q += 8;
                 }
                 if (!(240 & Le)) {
-                  for (cn = Be, gt = Le, Sn = Ye; Le = (M = x.distcode[Sn + ((L & (1 << cn + gt) - 1) >> cn)]) >>> 16 & 255, Ye = 65535 & M, !(cn + (Be = M >>> 24) <= Q);) {
+                  for (cn = Be, bt = Le, Sn = Ye; Le = (M = x.distcode[Sn + ((L & (1 << cn + bt) - 1) >> cn)]) >>> 16 & 255, Ye = 65535 & M, !(cn + (Be = M >>> 24) <= Q);) {
                     if (be === 0) break e;
                     be--, L += he[ce++] << Q, Q += 8;
                   }
@@ -59235,7 +59233,7 @@ function Qq() {
             for (var Te = M.heap[je], oe = je << 1; oe <= M.heap_len && (oe < M.heap_len && Ye(X, M.heap[oe + 1], M.heap[oe], M.depth) && oe++, !Ye(X, Te, M.heap[oe], M.depth));) M.heap[je] = M.heap[oe], je = oe, oe <<= 1;
             M.heap[je] = Te;
           }
-          function gt(M, X, je) {
+          function bt(M, X, je) {
             var Te,
               oe,
               Ee,
@@ -59257,29 +59255,29 @@ function Qq() {
             for (; M.heap_len < 2;) Ee[2 * (oe = M.heap[++M.heap_len] = dn < 2 ? ++dn : 0)] = 1, M.depth[oe] = 0, M.opt_len--, Se && (M.static_len -= ze[2 * oe + 1]);
             for (X.max_code = dn, je = M.heap_len >> 1; 1 <= je; je--) cn(M, Ee, je);
             for (oe = Oe; je = M.heap[1], M.heap[1] = M.heap[M.heap_len--], cn(M, Ee, 1), Te = M.heap[1], M.heap[--M.heap_max] = je, M.heap[--M.heap_max] = Te, Ee[2 * oe] = Ee[2 * je] + Ee[2 * Te], M.depth[oe] = (M.depth[je] >= M.depth[Te] ? M.depth[je] : M.depth[Te]) + 1, Ee[2 * je + 1] = Ee[2 * Te + 1] = oe, M.heap[1] = oe++, cn(M, Ee, 1), 2 <= M.heap_len;);
-            M.heap[--M.heap_max] = M.heap[1], function (Ze, bt) {
+            M.heap[--M.heap_max] = M.heap[1], function (Ze, wt) {
               var xa,
                 Yt,
                 Wi,
                 Vn,
                 Hn,
                 _o,
-                wt = bt.dyn_tree,
-                Ft = bt.max_code,
-                Hr = bt.stat_desc.static_tree,
-                nc = bt.stat_desc.has_stree,
-                Io = bt.stat_desc.extra_bits,
-                ni = bt.stat_desc.extra_base,
-                ha = bt.stat_desc.max_length,
+                qt = wt.dyn_tree,
+                Ft = wt.max_code,
+                Hr = wt.stat_desc.static_tree,
+                nc = wt.stat_desc.has_stree,
+                Io = wt.stat_desc.extra_bits,
+                ni = wt.stat_desc.extra_base,
+                ha = wt.stat_desc.max_length,
                 ta = 0;
               for (Vn = 0; Vn <= F; Vn++) Ze.bl_count[Vn] = 0;
-              for (wt[2 * Ze.heap[Ze.heap_max] + 1] = 0, xa = Ze.heap_max + 1; xa < j; xa++) ha < (Vn = wt[2 * wt[2 * (Yt = Ze.heap[xa]) + 1] + 1] + 1) && (Vn = ha, ta++), wt[2 * Yt + 1] = Vn, Ft < Yt || (Ze.bl_count[Vn]++, Hn = 0, ni <= Yt && (Hn = Io[Yt - ni]), _o = wt[2 * Yt], Ze.opt_len += _o * (Vn + Hn), nc && (Ze.static_len += _o * (Hr[2 * Yt + 1] + Hn)));
+              for (qt[2 * Ze.heap[Ze.heap_max] + 1] = 0, xa = Ze.heap_max + 1; xa < j; xa++) ha < (Vn = qt[2 * qt[2 * (Yt = Ze.heap[xa]) + 1] + 1] + 1) && (Vn = ha, ta++), qt[2 * Yt + 1] = Vn, Ft < Yt || (Ze.bl_count[Vn]++, Hn = 0, ni <= Yt && (Hn = Io[Yt - ni]), _o = qt[2 * Yt], Ze.opt_len += _o * (Vn + Hn), nc && (Ze.static_len += _o * (Hr[2 * Yt + 1] + Hn)));
               if (ta !== 0) {
                 do {
                   for (Vn = ha - 1; Ze.bl_count[Vn] === 0;) Vn--;
                   Ze.bl_count[Vn]--, Ze.bl_count[Vn + 1] += 2, Ze.bl_count[ha]--, ta -= 2;
                 } while (0 < ta);
-                for (Vn = ha; Vn !== 0; Vn--) for (Yt = Ze.bl_count[Vn]; Yt !== 0;) Ft < (Wi = Ze.heap[--xa]) || (wt[2 * Wi + 1] !== Vn && (Ze.opt_len += (Vn - wt[2 * Wi + 1]) * wt[2 * Wi], wt[2 * Wi + 1] = Vn), Yt--);
+                for (Vn = ha; Vn !== 0; Vn--) for (Yt = Ze.bl_count[Vn]; Yt !== 0;) Ft < (Wi = Ze.heap[--xa]) || (qt[2 * Wi + 1] !== Vn && (Ze.opt_len += (Vn - qt[2 * Wi + 1]) * qt[2 * Wi], qt[2 * Wi + 1] = Vn), Yt--);
               }
             }(M, X), sn(Ee, dn, M.bl_count);
           }
@@ -59347,11 +59345,11 @@ function Qq() {
               var Oe;
               for (V(Se, Se.dyn_ltree, Se.l_desc.max_code), V(Se, Se.dyn_dtree, Se.d_desc.max_code), Sn(Se, Se.bl_desc), Oe = z - 1; 3 <= Oe && Se.bl_tree[2 * pe[Oe] + 1] === 0; Oe--);
               return Se.opt_len += 3 * (Oe + 1) + 5 + 5 + 4, Oe;
-            }(M), oe = M.opt_len + 3 + 7 >>> 3, (Ee = M.static_len + 3 + 7 >>> 3) <= oe && (oe = Ee)) : oe = Ee = je + 5, je + 4 <= oe && X !== -1 ? O(M, X, je, Te) : M.strategy === 4 || Ee === oe ? (ue(M, 2 + (Te ? 1 : 0), 3), gt(M, De, G)) : (ue(M, 4 + (Te ? 1 : 0), 3), function (Se, Oe, dn, Ze) {
-              var bt;
-              for (ue(Se, Oe - 257, 5), ue(Se, dn - 1, 5), ue(Se, Ze - 4, 4), bt = 0; bt < Ze; bt++) ue(Se, Se.bl_tree[2 * pe[bt] + 1], 3);
+            }(M), oe = M.opt_len + 3 + 7 >>> 3, (Ee = M.static_len + 3 + 7 >>> 3) <= oe && (oe = Ee)) : oe = Ee = je + 5, je + 4 <= oe && X !== -1 ? O(M, X, je, Te) : M.strategy === 4 || Ee === oe ? (ue(M, 2 + (Te ? 1 : 0), 3), bt(M, De, G)) : (ue(M, 4 + (Te ? 1 : 0), 3), function (Se, Oe, dn, Ze) {
+              var wt;
+              for (ue(Se, Oe - 257, 5), ue(Se, dn - 1, 5), ue(Se, Ze - 4, 4), wt = 0; wt < Ze; wt++) ue(Se, Se.bl_tree[2 * pe[wt] + 1], 3);
               ve(Se, Se.dyn_ltree, Oe - 1), ve(Se, Se.dyn_dtree, dn - 1);
-            }(M, M.l_desc.max_code + 1, M.d_desc.max_code + 1, ze + 1), gt(M, M.dyn_ltree, M.dyn_dtree)), Be(M), Te && Le(M);
+            }(M, M.l_desc.max_code + 1, M.d_desc.max_code + 1, ze + 1), bt(M, M.dyn_ltree, M.dyn_dtree)), Be(M), Te && Le(M);
           }, p._tr_tally = function (M, X, je) {
             return M.pending_buf[M.d_buf + 2 * M.last_lit] = X >>> 8 & 255, M.pending_buf[M.d_buf + 2 * M.last_lit + 1] = 255 & X, M.pending_buf[M.l_buf + M.last_lit] = 255 & je, M.last_lit++, X === 0 ? M.dyn_ltree[2 * je]++ : (M.matches++, X--, M.dyn_ltree[2 * (x[je] + C + 1)]++, M.dyn_dtree[2 * Q(X)]++), M.last_lit === M.lit_bufsize - 1;
           }, p._tr_align = function (M) {
@@ -62271,6 +62269,9 @@ var Kq = vy(pg),
     value: "Module"
   })),
   t1 = [{
+    v: "v4.0.0",
+    i: ["听读 · 播放内核整体重写为音乐播放器架构：每个单词是一首独立「曲目」，由 ExoPlayer 连续播放，系统不再因逐词重建播放器而判定为非音乐", "听读 · 接入 Media3 标准媒体会话：控制中心 / 锁屏 / 通知栏 / 蓝牙耳机 / 车机 / 手表读取的是真实播放列表、真实进度、真实倍速，上一首下一首、拖动、暂停都可用", "听读 · 边播边合成：点开即出声，后续单词在后台按顺序生成并自动追加到播放列表，不再等待整库合成", "听读 · 通知栏与系统卡片显示当前单词 / 释义 / 词库 / 封面，切词实时更新；循环、倍速、定时关闭、随机播放全部保留", "修复 · 移除旧的自建媒体会话与估算进度，避免两个会话互相抢占导致的「控制中心里有时有、有时没有」"]
+  }, {
     v: "v3.9.4",
     i: ["听读 · 系统播控再升级：支持控制中心 / 车机 / 智能手表倍速调节与队列点选，系统卡片与前端倍速、当前词实时同步", "听读 · 通知栏与锁屏新增实时播放进度条；控制中心拖动进度即时回传界面，暂停时系统倍速显示修正", "听读 · 定时关闭改由原生前台服务计时：锁屏、切后台、WebView 冻结时仍能到点自动暂停，并实时显示剩余时间", "修复 · 空词库时网页版系统媒体控制按钮未注册的空指针问题；系统拖动进度与切词后界面立即同步", "优化 · 背诵页快捷开关热区加大至 30–34px，补齐触摸防误触设置，保持深色 / 护眼 / 窄屏适配"]
   }, {
