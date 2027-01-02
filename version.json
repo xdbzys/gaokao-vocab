@@ -1,11 +1,11 @@
 {
   "version": "3.9.4",
-  "versionCode": 394,
+  "versionCode": 395,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
-  "changelog": "【v3.9.4】系统播控能力补齐与后台定时可靠化\n· 听读 · 系统播控再升级：支持控制中心 / 车机 / 智能手表倍速调节与队列点选，系统卡片与前端倍速、当前词实时同步\n· 听读 · 通知栏与锁屏新增实时播放进度条；控制中心拖动进度即时回传界面，暂停时系统倍速显示修正\n· 听读 · 定时关闭改由原生前台服务计时：锁屏、切后台、WebView 冻结时仍能到点自动暂停，并实时显示剩余时间\n· 修复 · 空词库时网页版系统媒体控制按钮未注册的空指针问题；系统拖动进度与切词后界面立即同步\n· 优化 · 背诵页快捷开关热区加大至 30–34px，补齐触摸防误触设置，保持深色 / 护眼 / 窄屏适配\n"
+  "apkSize": 4780008,
+  "apkSha256": "81f026f882794a9185760dd8dddabaeef2826e8e2357f835b717249ba5c5e595",
+  "changelog": "【v3.9.4】系统播控能力补齐与后台定时可靠化\n· 听读 · 系统播控再升级：支持控制中心 / 车机 / 智能手表倍速调节与队列点选，系统卡片与前端倍速、当前词实时同步\n· 听读 · 通知栏与锁屏新增实时播放进度条；控制中心拖动进度即时回传界面，暂停时系统倍速显示修正\n· 听读 · 定时关闭改由原生前台服务计时：锁屏"
 }
