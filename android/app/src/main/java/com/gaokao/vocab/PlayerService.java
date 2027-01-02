@@ -1301,6 +1301,18 @@ public class PlayerService extends MediaBrowserService {
                     } else if (state == 3) {
                         mPaused = true;
                         emit("", "ended");
+                    } else if (state == 0) {
+                        // v4.0.0：系统控制中心 / 车机上点「停止」→ 与通知栏停止按钮一致地完整收尾
+                        // （mCast.stop() 自身会先把 mActive 置 false，故此处不会自我递归）
+                        if (mCast != null && mCast.isActive()) {
+                            mPaused = true;
+                            try {
+                                mHandler.post(new Runnable() {
+                                    @Override public void run() { nativeStopAll(); }
+                                });
+                            } catch (Throwable ignored) {
+                            }
+                        }
                     }
                 }
                 @Override public void onSpeed(float speed) {
