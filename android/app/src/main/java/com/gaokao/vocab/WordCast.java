@@ -46,6 +46,8 @@ public final class WordCast {
         void onWordIndex(int idx, String word, String meaning);
         /** 状态：0 停止 / 1 播放 / 2 暂停 / 3 播完 */
         void onState(int state);
+        /** 倍速发生变化（含系统控制中心 / 车机 / 耳机改速），回传真实倍速 */
+        void onSpeed(float speed);
     }
 
     private final Sink mSink;
@@ -63,6 +65,7 @@ public final class WordCast {
     private volatile int mGen = 0;
     private volatile boolean mWaitingNext = false;
     private int mLastState = -1;
+    private float mLastSpeed = -1f;
     private boolean mReleased = false;
 
     public WordCast(Context ctx, Sink sink, PendingIntent sessionActivity) {
@@ -90,17 +93,36 @@ public final class WordCast {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_ENDED) {
-                    if (mLoaded.size() < (mWords == null ? 0 : mWords.size())) {
+                    int total = (mWords == null) ? 0 : mWords.size();
+                    if (mLoaded.size() < total) {
                         // 播放列表已播完，但后面还有词正在生成：等下一首就绪后继续
                         mWaitingNext = true;
-                    } else if (mLoop && mWords != null && !mWords.isEmpty()) {
-                        restartFrom(0);
+                    } else if (mLoop && total > 0) {
+                        // v4.0.0：全部词条已在播放列表里 → 交给 ExoPlayer 循环模式，
+                        // 秒回第一首，不再清空重建整条队列
+                        try {
+                            mPlayer.setRepeatMode(Player.REPEAT_MODE_ALL);
+                            mPlayer.seekTo(0, 0);
+                            mPlayer.setPlayWhenReady(true);
+                        } catch (Throwable ignored) {
+                        }
                     } else {
                         mActive = false;
                         mSink.onState(3);
                     }
                 }
                 if (playbackState != Player.STATE_ENDED) notifyState();
+            }
+
+            @Override
+            public void onPlaybackParametersChanged(androidx.media3.common.PlaybackParameters params) {
+                try {
+                    float sp = params.speed;
+                    if (Math.abs(sp - mLastSpeed) < 0.005f) return;
+                    mLastSpeed = sp;
+                    mSink.onSpeed(sp);
+                } catch (Throwable ignored) {
+                }
             }
 
             @Override
@@ -178,7 +200,10 @@ public final class WordCast {
         try {
             int ps = mPlayer.getPlaybackState();
             if (ps == Player.STATE_IDLE) st = 0;
-            else if (ps == Player.STATE_ENDED) st = 3;
+            else if (ps == Player.STATE_ENDED) {
+                // 播放到队尾：可能是「后面还有词在生成」，也可能是真播完（已由 onState(3) 上报）
+                return;
+            }
             else if (ps == Player.STATE_BUFFERING) st = mPlayer.getPlayWhenReady() ? 1 : 2;
             else st = mPlayer.isPlaying() ? 1 : 2;
         } catch (Throwable e) {
@@ -207,13 +232,14 @@ public final class WordCast {
         mMain.post(new Runnable() {
             @Override public void run() {
                 if (gen != mGen) return;
+                mLoaded.clear();
                 try {
+                    mPlayer.setRepeatMode(Player.REPEAT_MODE_OFF);
                     mPlayer.clearMediaItems();
                     mPlayer.setPlaybackSpeed(sp);
                     mPlayer.setPlayWhenReady(true);
                 } catch (Throwable ignored) {
                 }
-                mLoaded.clear();
                 scheduleLoad(gen);
             }
         });
@@ -231,7 +257,27 @@ public final class WordCast {
                     }
                     while (true) {
                         if (gen != mGen || !mActive || mReleased) return;
-                        if (mWords == null || cursor >= mWords.size()) return;
+                        if (mWords == null || cursor >= mWords.size()) {
+                            mMain.post(new Runnable() {
+                                @Override public void run() {
+                                    if (gen != mGen || !mActive || mReleased) return;
+                                    if (!mWaitingNext) return;
+                                    // 词条已全部尝试生成完，且仍在等待下一首 → 收尾：循环回到开头或宣告播完
+                                    mWaitingNext = false;
+                                    if (mLoop && !mLoaded.isEmpty()) {
+                                        try {
+                                            mPlayer.setRepeatMode(Player.REPEAT_MODE_ALL);
+                                            mPlayer.seekTo(0, 0);
+                                            mPlayer.setPlayWhenReady(true);
+                                        } catch (Throwable ignored) {}
+                                    } else {
+                                        mActive = false;
+                                        mSink.onState(3);
+                                    }
+                                }
+                            });
+                            return;
+                        }
                         if (mSink.cancelled()) return;
                         File f = null;
                         try {
@@ -303,12 +349,13 @@ public final class WordCast {
         mMain.post(new Runnable() {
             @Override public void run() {
                 if (gen != mGen) return;
+                mLoaded.clear();
                 try {
+                    mPlayer.setRepeatMode(Player.REPEAT_MODE_OFF);
                     mPlayer.clearMediaItems();
                     mPlayer.setPlayWhenReady(true);
                 } catch (Throwable ignored) {
                 }
-                mLoaded.clear();
                 scheduleLoad(gen);
             }
         });

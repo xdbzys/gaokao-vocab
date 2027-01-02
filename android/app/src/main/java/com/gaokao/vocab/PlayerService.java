@@ -562,10 +562,20 @@ public class PlayerService extends MediaBrowserService {
             // v3.9.2：把 sessionToken 挂到根项 extras，SystemUI / Android Auto / Wear OS
             // 据此把浏览器根项与可控制会话绑定，避免系统只看到「可浏览」却无法播控。
             try {
+                android.os.Parcelable tok = null;
                 if (mSession != null) {
+                    tok = mSession.getSessionToken();
+                } else if (mCast != null) {
+                    // v4.0.0：会话已迁到 Media3，浏览器根项仍需挂上平台会话令牌，
+                    // 否则车机 / Wear OS / SystemUI 只看到「可浏览」却无法播控。
+                    Object pt = mCast.platformToken();
+                    if (pt instanceof android.media.session.MediaSession.Token) {
+                        tok = (android.media.session.MediaSession.Token) pt;
+                    }
+                }
+                if (tok != null) {
                     Bundle extras = new Bundle();
-                    extras.putParcelable("android.media.browse.extra.MEDIA_SESSION_TOKEN",
-                            mSession.getSessionToken());
+                    extras.putParcelable("android.media.browse.extra.MEDIA_SESSION_TOKEN", tok);
                     d.setExtras(extras);
                 }
             } catch (Throwable ignored) {}
@@ -1291,6 +1301,18 @@ public class PlayerService extends MediaBrowserService {
                     } else if (state == 3) {
                         mPaused = true;
                         emit("", "ended");
+                    }
+                }
+                @Override public void onSpeed(float speed) {
+                    // v4.0.0：系统控制中心 / 车机 / 耳机改倍速 → 真实倍速回传界面，避免芯片显示与听感脱节
+                    try {
+                        float sp = Math.max(0.5f, Math.min(2.5f, speed));
+                        if (Math.abs(sp - mRate) < 0.005f) return;
+                        mRate = sp;
+                        mAlbumRate = sp;
+                        if (mFileMode) mFileRate = sp;
+                        emit("", "rate:" + String.format(java.util.Locale.US, "%.2f", sp));
+                    } catch (Throwable ignored) {
                     }
                 }
             }, sePi);
