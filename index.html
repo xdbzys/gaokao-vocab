@@ -178,9 +178,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#2563eb">
 <!-- v3.5.4：入口脚本预加载，与 HTML 解析并行 -->
-<link rel="modulepreload" href="./assets/main.YX4QXG5I.js"><link rel="prefetch" href="./assets/chunk-seeds-3500.UBBJHQ3G.js">
+<link rel="modulepreload" href="./assets/main.XLWG53HL.js"><link rel="prefetch" href="./assets/chunk-seeds-3500.UBBJHQ3G.js">
 <title>背群英</title>
-<link rel="icon" type="image/png" href="./assets/icon-3.9.3.png">
+<link rel="icon" type="image/png" href="./assets/icon-3.9.4.png">
 <style>:root {
   --primary: #3b82f6;
   --primary-dark: #2563eb;
@@ -3730,11 +3730,12 @@ body.eye-care::after {
    答题选项（.options）、题卡、题目区、进度区、答后面板均还原为 v2.81.3 原始尺寸；
    此处仅让顶部六个设置开关更紧凑，减少它们占用的纵向空间。 */
 .learnPage .quickToggleRow { gap: 6px; padding: 0 0 6px; }
-.learnPage .quickToggleBtn { padding: 6px 8px; border-radius: 11px; font-size: 0.73em; gap: 5px; }
+/* v3.9.4：保证移动端可点击热区（旧版小屏仅 23px 高，误触率高） */
+.learnPage .quickToggleBtn { min-height: 34px; padding: 6px 8px; border-radius: 11px; font-size: 0.73em; gap: 5px; touch-action: manipulation; }
 .learnPage .quickToggleBtn svg { width: 13px; height: 13px; }
 @media (max-height: 720px), (max-width: 360px) {
   .learnPage .quickToggleRow { gap: 5px; padding: 0 0 4px; }
-  .learnPage .quickToggleBtn { padding: 4px 6px; border-radius: 10px; font-size: 0.7em; line-height: 1.2; }
+  .learnPage .quickToggleBtn { min-height: 30px; padding: 4px 6px; border-radius: 10px; font-size: 0.7em; line-height: 1.2; }
   .learnPage .quickToggleBtn svg { width: 12px; height: 12px; }
 }
 
@@ -4957,6 +4958,6 @@ setTimeout(function () {
 }, 30000);
 </script>
 
-<script type="module" src="./assets/main.YX4QXG5I.js"></script>
+<script type="module" src="./assets/main.XLWG53HL.js"></script>
 </body>
 </html>
