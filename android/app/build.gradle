@@ -7,8 +7,8 @@ android {
         applicationId "com.gaokao.vocab"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 394
-        versionName "3.9.4"
+        versionCode 395
+        versionName "4.0.0"
         multiDexEnabled true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -58,6 +58,12 @@ dependencies {
 
     // 兼容安卓 5.0.2 (API 21)：Java 8+ API 调用需要 desugar
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+
+    // v4.0.0 听读内核：Media3（ExoPlayer + MediaSession）
+    // 用官方音乐播放框架承载「逐词曲目 + 播放列表 + 系统媒体会话」，
+    // 保证控制中心 / 锁屏 / 蓝牙 / 车机 / Wear OS 走系统标准通路。
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
+    implementation "androidx.media3:media3-session:1.4.1"
 }
 
 // 编译选项：启用 core library desugaring（API 21 上调用 Java 8+ API 需要）

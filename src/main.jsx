@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.9.4';
+const APP_VERSION = '4.0.0';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 394;
+const APP_VERSION_CODE = 395;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -6552,8 +6552,8 @@ function App() {
       if (!q.length) return;
       var aCfg = listenCfgRef.current;
       var aName = (typeof listenActiveBook !== 'undefined' && listenActiveBook && listenActiveBook.name) ? listenActiveBook.name : '背群英 · 听读词库';
-      try { setListenBuildInfo('已应用新设置，正在按新参数播放词库…'); } catch (e) {}
-      window.__lastAlbumJson = buildAlbumJson(q, aCfg, aName);
+      var keepIdx = listenIndexRef.current || 0;
+      window.__lastAlbumJson = buildAlbumJson(q, aCfg, aName, keepIdx);
       window.NativePlayer.playAlbumFile(window.__lastAlbumJson);
     } catch (e) {}
   };

@@ -155,6 +155,10 @@ public class PlayerService extends MediaBrowserService {
 
     private MediaPlayer mPlayer;
     private MediaSession mSession;
+    /** v4.0.0：曲目化听读内核（ExoPlayer + Media3 MediaSession） */
+    private WordCast mCast = null;
+    private boolean mCastInited = false;
+    private String mWordCfgKey = "";
     private PowerManager.WakeLock mWakeLock;
     private AudioManager mAudioManager;
     private AudioManager.OnAudioFocusChangeListener mFocusListener;
@@ -188,12 +192,12 @@ public class PlayerService extends MediaBrowserService {
     private long mLastNotifProgressAt = 0L;
 
     // ===== v2.64.0 Album 整库连续播放 =====
-    private static class AlbumWord {
-        String word;
-        String meaning;
-        String enUrl;
-        String zhText;
-        String key;
+    public static class AlbumWord {
+        public String word;
+        public String meaning;
+        public String enUrl;
+        public String zhText;
+        public String key;
         AlbumWord(String w, String m, String e, String z) {
             word = w; meaning = m; enUrl = e; zhText = (z != null && z.length() > 0) ? z : m;
             key = (w == null ? "" : w).toLowerCase().replaceAll("\\s+", "")
@@ -263,7 +267,14 @@ public class PlayerService extends MediaBrowserService {
         @Override
         public void run() {
             try {
-                if (mFileMode) {
+                if (mCast != null && mCast.isActive()) {
+                    // v4.0.0：曲目化内核 —— 进度 = 当前词内部的真实播放进度 / 当前词真实时长
+                    int cpos = mCast.position();
+                    int cdur = mCast.duration();
+                    sPosition = cpos;
+                    sDuration = cdur;
+                    emit("", "progress:" + cpos + ":" + cdur);
+                } else if (mFileMode) {
                     // 整库单文件：真实进度 + 按位置推算当前词，序号变化时回传 JS
                     int pos = 0;
                     try { if (mPlayer != null && mHasPlayed) pos = mPlayer.getCurrentPosition(); } catch (Throwable ignored) {}
@@ -484,6 +495,10 @@ public class PlayerService extends MediaBrowserService {
         }
         if (ACTION_ALBUM_SEEK.equals(action)) {
             int ai = intent.getIntExtra(EXTRA_ALBUM_INDEX, -1);
+            if (mCast != null && mCast.isActive()) {
+                mCast.jumpTo(ai);
+                return START_STICKY;
+            }
             if (mFileMode) {
                 seekFileToWord(ai);
                 return START_STICKY;
@@ -562,6 +577,7 @@ public class PlayerService extends MediaBrowserService {
     @Override
     public void onDestroy() {
         clearSleepTimer();
+        try { if (mCast != null) { mCast.release(); mCast = null; } } catch (Throwable ignored) {}
         sRunning = false;
         sInst = null;
         if (mNoisyReceiver != null) {
@@ -683,6 +699,13 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void pauseInternal() {
+        if (mCast != null && mCast.isActive()) {
+            mPaused = true;
+            if (mTts != null) { try { mTts.stop(); } catch (Throwable ignored) {} }
+            mCast.pause();
+            updateNotification();
+            return;
+        }
         mPaused = true;
         // v2.72.0：暂停必须一声即停——停掉系统 TTS、暂停当前播放器，
         // 并撤销尚未触发的「词间间隔」任务，避免暂停后冒出下一个词的第一个音
@@ -706,6 +729,14 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void resumeInternal() {
+        if (mCast != null && mCast.isActive()) {
+            mPaused = false;
+            claimMediaButton();
+            requestFocus();
+            mCast.resume();
+            updateNotification();
+            return;
+        }
         mPaused = false;
         // v3.9.1：每次恢复播放重新认领媒体按钮与音频焦点，避免切应用 / 来电后按键失效
         claimMediaButton();
@@ -752,6 +783,10 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void seekInternal(int pos) {
+        if (mCast != null && mCast.isActive()) {
+            mCast.seekInWord(pos);
+            return;
+        }
         try {
             if (mPlayer != null && mHasPlayed) {
                 if (Build.VERSION.SDK_INT >= 26) {
@@ -782,6 +817,7 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void applyRate() {
+        if (mCast != null) { try { mCast.setSpeed(mRate); } catch (Throwable ignored) {} }
         if (mFileMode) mFileRate = Math.max(0.5f, Math.min(2.5f, mRate)); // v2.65.0：整库文件语速同步
         if (mPlayer == null) return;
         if (Build.VERSION.SDK_INT < 23) return; // 变速需 API 23+，低版本直接原速播放
@@ -969,6 +1005,10 @@ public class PlayerService extends MediaBrowserService {
 
     /** 原生切句：整库单文件按词起始毫秒 seek，逐词专辑直接播目标词，均不依赖 JS */
     private void nativeSkip(int delta) {
+        if (mCast != null && mCast.isActive()) {
+            mCast.skip(delta);
+            return;
+        }
         if (mFileMode) {
             int total = (mAlbumWords != null) ? mAlbumWords.size() : 0;
             if (total <= 0 || mFileStarts == null) { emit("", delta > 0 ? "nexttrack" : "previoustrack"); return; }
@@ -1010,6 +1050,10 @@ public class PlayerService extends MediaBrowserService {
     /** v3.9.4：系统媒体队列点选 / 按 mediaId 跳到指定词 */
     private void jumpToQueueIndex(int idx) {
         if (mAlbumWords == null || idx < 0 || idx >= mAlbumWords.size()) return;
+        if (mCast != null && mCast.isActive()) {
+            mCast.jumpTo(idx);
+            return;
+        }
         if (mFileMode) {
             if (mFileStarts != null && idx < mFileStarts.length) {
                 int ms = (int) mFileStarts[idx];
@@ -1034,6 +1078,7 @@ public class PlayerService extends MediaBrowserService {
     /** 停止：释放播放器 / 焦点 / 唤醒锁 / 前台通知，并通知 JS 复位界面 */
     private void nativeStopAll() {
         clearSleepTimer();
+        if (mCast != null) { try { mCast.stop(); } catch (Throwable ignored) {} }
         try { stopAlbumWord(); } catch (Throwable ignored) {}
         mAlbumMode = false;
         mFileMode = false;
@@ -1208,108 +1253,54 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void ensureSession() {
-        if (mSession != null) return;
+        ensureCast();
+    }
+
+    /** v4.0.0：初始化听读「曲目化」内核（ExoPlayer + Media3 MediaSession） */
+    private void ensureCast() {
+        if (mCastInited) return;
+        mCastInited = true;
         try {
-            mSession = new MediaSession(this, "GaokaoListen");
-            mSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
-                    | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
-            mSession.setCallback(new MediaSession.Callback() {
-                // v3.9.2：active 会话会拦截耳机 / 蓝牙 / 锁屏的 MEDIA_BUTTON 广播，
-                // 若不重写此方法，系统直接把 HEADSETHOOK 映射成 onPlay/onPause，
-                // MediaButtonReceiver 里的双击下一句 / 长按上一句逻辑永远不会执行。
-                @Override
-                public boolean onMediaButtonEvent(Intent mediaButtonEvent) {
-                    try {
-                        return MediaButtonReceiver.handleMediaButton(PlayerService.this, mediaButtonEvent);
-                    } catch (Throwable ignored) {
-                        return false;
-                    }
-                }
-
-                @Override public void onPlay() { mediaAction("play"); }
-
-                @Override public void onPause() { mediaAction("pause"); }
-
-                @Override public void onStop() { mediaAction("stop"); }
-
-                @Override public void onSkipToNext() { mediaAction("nexttrack"); }
-
-                @Override public void onSkipToPrevious() { mediaAction("previoustrack"); }
-
-                // v3.9.4：Android 11+ 系统控制中心 / 车机 / Wear OS 的倍速控制
-                @Override public void onSetPlaybackSpeed(float speed) {
-                    if (speed <= 0f) return;
-                    float r = Math.max(0.5f, Math.min(2.5f, speed));
-                    mRate = r;
-                    if (mAlbumMode) mAlbumRate = r;
-                    if (mFileMode) mFileRate = r;
-                    applyRate();
-                    updateSessionState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
-                    emit("", "rate:" + r);
-                }
-
-                // v3.9.4：媒体队列点选（控制中心 / Android Auto / Wear OS 曲目列表）
-                @Override public void onSkipToQueueItem(long queueId) {
-                    if (queueId < 0 || mAlbumWords == null) return;
-                    int idx = (mQueueStart >= 0 ? mQueueStart : 0) + (int) queueId;
-                    if (idx >= mAlbumWords.size()) return;
-                    jumpToQueueIndex(idx);
-                }
-
-                @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
-                    if (mediaId != null && mediaId.startsWith("word:")) {
-                        try {
-                            int idx = Integer.parseInt(mediaId.substring(5));
-                            if (mAlbumWords != null && idx >= 0 && idx < mAlbumWords.size()) {
-                                jumpToQueueIndex(idx);
-                                return;
-                            }
-                        } catch (Throwable ignored) {}
-                    }
-                    mediaAction("play");
-                }
-
-                @Override
-                public void onSeekTo(long pos) {
-                    int ms = (int) Math.max(0L, pos);
-                    if (mFileMode) {
-                        seekInternal(ms);
-                        syncFileWordIndex(ms);
-                    } else if (mAlbumMode && !mAlbumWords.isEmpty()) {
-                        int idx = (int) (ms / Math.max(1, mAlbumAvgMs));
-                        if (idx < 0) idx = 0;
-                        if (idx >= mAlbumWords.size()) idx = mAlbumWords.size() - 1;
-                        stopAlbumWord();
-                        playAlbumWord(idx);
-                    } else {
-                        seekInternal(ms);
-                    }
-                    // 控制中心拖动后立刻把进度回传 JS，不等 500ms 下一次轮询
-                    sPosition = ms;
-                    if (sDuration <= 0) sDuration = mDuration;
-                    emit("", "progress:" + sPosition + ":" + sDuration);
-                    emitPlaybackState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
-                }
-            });
-            // v2.74.0：媒体会话必须绑定「点卡片回到 App」的入口。
-            // 没有 sessionActivity 的会话，vivo / 小米控制中心的媒体卡片点击无反应，
-            // 部分 ROM 会直接不收录这张卡片（这是「手机上看不到正在播放」的常见原因）。
+            android.app.PendingIntent sePi = null;
             try {
-                Intent open = new Intent(this, MainActivity.class);
-                open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                int f = PendingIntent.FLAG_UPDATE_CURRENT;
-                if (Build.VERSION.SDK_INT >= 23) f |= PendingIntent.FLAG_IMMUTABLE;
-                mSession.setSessionActivity(PendingIntent.getActivity(this, 9, open, f));
+                android.content.Intent open = new android.content.Intent(this, MainActivity.class);
+                open.addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                int f = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 23) f |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                sePi = android.app.PendingIntent.getActivity(this, 9, open, f);
             } catch (Throwable ignored) {}
-            // v2.99.0：向 MediaBrowserService 注册会话 token，外部客户端据此连接控制
-            try { setSessionToken(mSession.getSessionToken()); } catch (Throwable ignored) {}
-            mSessionMetaKey = "";
-            mSession.setActive(true);
-            // v3.9.2：会话创建即认领媒体按钮接收者，保证首次起播就能被耳机 / 车机 / 系统识别
-            claimMediaButton();
+            mCast = new WordCast(this, new WordCast.Sink() {
+                @Override public File buildWordWav(int idx) { return wordWavFor(idx); }
+                @Override public boolean cancelled() { return mBuildCancel; }
+                @Override public void onWordIndex(int idx, String word, String meaning) {
+                    mAlbumIndex = idx;
+                    mTitle = word;
+                    mArtist = shortMeaning(meaning);
+                    updateNotification();
+                    emit("", "album_index:" + idx);
+                }
+                @Override public void onState(int state) {
+                    if (state == 1) {
+                        mPaused = false;
+                        emit("", "resumed");
+                        emitPlaybackState(PlaybackState.STATE_PLAYING);
+                    } else if (state == 2) {
+                        mPaused = true;
+                        emit("", "paused");
+                        emitPlaybackState(PlaybackState.STATE_PAUSED);
+                    } else if (state == 3) {
+                        mPaused = true;
+                        emit("", "ended");
+                    }
+                }
+            }, sePi);
+            Object tok = mCast.platformToken();
+            if (tok instanceof android.media.session.MediaSession.Token) {
+                try { setSessionToken((android.media.session.MediaSession.Token) tok); } catch (Throwable ignored) {}
+            }
         } catch (Throwable e) {
-            Log.w(TAG, "MediaSession unavailable", e);
-            mSession = null;
+            Log.w(TAG, "WordCast init failed", e);
+            mCast = null;
         }
     }
 
@@ -1579,7 +1570,12 @@ public class PlayerService extends MediaBrowserService {
             nb.addAction(android.R.drawable.ic_media_next, "下一句", mediaPendingIntent("nexttrack", 13));
             nb.addAction(android.R.drawable.ic_menu_close_clear_cancel, "停止", mediaPendingIntent("stop", 14));
             Notification.MediaStyle style = new Notification.MediaStyle();
-            if (mSession != null) style.setMediaSession(mSession.getSessionToken());
+            Object castTok = (mCast != null) ? mCast.platformToken() : null;
+            if (castTok instanceof android.media.session.MediaSession.Token) {
+                style.setMediaSession((android.media.session.MediaSession.Token) castTok);
+            } else if (mSession != null) {
+                style.setMediaSession(mSession.getSessionToken());
+            }
             // v3.9.3：紧凑视图最多 3 个按钮（上一句 / 播放暂停 / 下一句），
             // 旧代码传了 4 个索引，部分 ROM 的 SystemUI 直接放弃 MediaStyle 模板，
             // 导致控制中心把通知当普通通知折叠。停止按钮保留在展开视图。
@@ -1843,67 +1839,7 @@ public class PlayerService extends MediaBrowserService {
     }
 
     private void startAlbum(String json) {
-        if (json == null || json.length() == 0) return;
-        // v2.64.0：整库可能包含数百词，JSON 直接塞 Intent extra 会触发 Binder 事务上限
-        // （TransactionTooLargeException）。因此由 JS 端写入缓存文件，这里按路径读取。
-        if (json.startsWith("/") && new File(json).exists()) {
-            try {
-                java.io.FileInputStream fis = new java.io.FileInputStream(json);
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                byte[] bbuf = new byte[4096];
-                int bn;
-                while ((bn = fis.read(bbuf)) > 0) bos.write(bbuf, 0, bn);
-                fis.close();
-                json = new String(bos.toByteArray(), "UTF-8");
-            } catch (Throwable e) {
-                Log.e(TAG, "read album file failed", e);
-                return;
-            }
-        }
-        try {
-            org.json.JSONObject root = new org.json.JSONObject(json);
-            String name = root.optString("album", "\u9ad8\u8003\u8bcd\u6c47");
-            float rate = (float) root.optDouble("rate", 1.0);
-            org.json.JSONArray words = root.optJSONArray("words");
-            if (words == null || words.length() == 0) return;
-            ArrayList<AlbumWord> list = new ArrayList<AlbumWord>();
-            for (int i = 0; i < words.length(); i++) {
-                org.json.JSONObject o = words.getJSONObject(i);
-                String w = o.optString("word", "");
-                String m = o.optString("meaning", "");
-                String e = o.optString("enUrl", "");
-                String z = o.optString("zhText", m);
-                if (w == null || w.length() == 0) continue;
-                list.add(new AlbumWord(w, m, e, z));
-            }
-            if (list.isEmpty()) return;
-            releasePlayer();
-            mAlbumMode = true;
-            mAlbumWords = list;
-            mAlbumTotal = list.size();
-            mAlbumName = name;
-            mAlbum = name;
-            mAlbumRate = Math.max(0.5f, Math.min(2.5f, rate));
-            int startIdx = root.optInt("index", 0);
-            if (startIdx < 0 || startIdx >= list.size()) startIdx = 0;
-            mAlbumIndex = startIdx;
-            mAlbumBaseMs = 0;
-            mPaused = false;
-            mZhPendingUtt = "";
-            mTitle = list.get(startIdx).word;
-            mArtist = shortMeaning(list.get(startIdx).meaning);
-            ensureSession();
-            claimMediaButton();
-            requestFocus();
-            updateSessionState(PlaybackState.STATE_PLAYING);
-            updateNotification();
-            // v2.66.0：向后预取音频（并发 6 线程），让后续词的中文也用上拟人配音、不至于边播边卡下载
-            mPrefetchedUpto = -1;
-            prefetchAhead(list, startIdx, Math.min(list.size(), startIdx + 12));
-            playAlbumWord(startIdx);
-        } catch (Throwable e) {
-            Log.e(TAG, "startAlbum failed", e);
-        }
+        startWordCast(json);
     }
 
     private void playAlbumWord(final int idx) {
@@ -2359,16 +2295,19 @@ public class PlayerService extends MediaBrowserService {
 
     /** v2.65.0 入口：解析整库 JSON → 命中缓存直接播 → 否则后台合成单一 WAV */
     private void startAlbumFile(String json) {
-        String parsed = readAlbumJson(json);
+        startWordCast(json);
+    }
+
+    /** v4.0.0：把一条听读队列交给曲目化内核（每个词 = 一首可切歌的曲目） */
+    private void startWordCast(String jsonOrPath) {
+        String parsed = readAlbumJson(jsonOrPath);
         if (parsed == null) return;
         try {
             org.json.JSONObject root = new org.json.JSONObject(parsed);
-            String name = root.optString("album", "\u9ad8\u8003\u8bcd\u6c47");
+            String name = root.optString("album", "高考词汇");
             float rate = (float) root.optDouble("rate", 1.0);
             String loop = root.optString("loop", "list");
             mFileLoopOrder = loop;
-            // v2.66.0：听读参数全量下发。—— 这是「参数设置无效」的根因修复：
-            // 之前 buildAlbumJson 只传 rate/loop，其余一律按写死值生成，用户改了毫无变化。
             mCfgEnRepeat = Math.max(1, Math.min(5, root.optInt("enRepeat", 1)));
             mCfgZhRepeat = Math.max(0, Math.min(3, root.optInt("zhRepeat", 1)));
             mCfgOrder = root.optString("order", "en-zh");
@@ -2376,24 +2315,11 @@ public class PlayerService extends MediaBrowserService {
             mCfgInnerGapMs = Math.max(0, Math.min(3000, root.optInt("innerGapMs", 600)));
             mCfgWordGapMs = Math.max(0, Math.min(9000, root.optInt("wordGapMs", 2000)));
             String zs = root.optString("zhSource", "auto");
-            mCfgZhSource = ("system".equals(zs) || "net".equals(zs)) ? zs : "auto";   // auto = Edge 优先，失败交给系统引擎
+            mCfgZhSource = ("system".equals(zs) || "net".equals(zs)) ? zs : "auto";
             mCfgZhVoice = Math.max(0, Math.min(9, root.optInt("zhVoice", 0)));
             org.json.JSONArray words = root.optJSONArray("words");
             if (words == null || words.length() == 0) return;
             ArrayList<AlbumWord> list = new ArrayList<AlbumWord>();
-            StringBuilder keySrc = new StringBuilder();
-            // 缓存键 = 词库 + 全部朗读参数（但不含 rate：语速由播放器实时变速，改语速无需重新合成）
-            keySrc.append(name)
-                    .append('|').append(mCfgEnRepeat)
-                    .append('|').append(mCfgZhRepeat)
-                    .append('|').append(mCfgOrder)
-                    .append('|').append(mCfgInnerGapMs)
-                    .append('|').append(mCfgWordGapMs)
-                    .append('|').append(mCfgZhSource)
-                    .append('|').append(mCfgZhVoice)
-                    // v2.74.0：采样率参与缓存键 —— 旧的 16kHz 整库文件音质发闷，
-                    // 不加这一项升级后会继续复用旧文件，等于没改。
-                    .append("|sr").append(OUT_SR);
             for (int i = 0; i < words.length(); i++) {
                 org.json.JSONObject o = words.getJSONObject(i);
                 String w = o.optString("word", "");
@@ -2402,16 +2328,19 @@ public class PlayerService extends MediaBrowserService {
                 String z = o.optString("zhText", m);
                 if (w == null || w.length() == 0) continue;
                 list.add(new AlbumWord(w, m, e, z));
-                keySrc.append('|').append(w).append('/').append(z);
             }
             if (list.isEmpty()) return;
-            final String key = sha1(keySrc.toString());
-            final File fin = new File(mAlbumWavDir, key + ".wav");
-            final File idxF = new File(mAlbumWavDir, key + ".idx");
-            // 停掉旧播放 / 旧合成（旧构建线程检测到 gen 变化会自行退出）
+            int startIdx = root.optInt("index", 0);
+            if (startIdx < 0) startIdx = 0;
+            if (startIdx >= list.size()) startIdx = 0;
+            ensureCast();
+            if (mCast == null) return;
+            mBuildCancel = true;
             mBuildGen++;
-            stopAlbumWord();
+            try { stopAlbumWord(); } catch (Throwable ignored) {}
             releasePlayer();
+            mAlbumMode = true;
+            mFileMode = false;
             mAlbumWords = list;
             mAlbumTotal = list.size();
             mAlbumName = name;
@@ -2419,52 +2348,75 @@ public class PlayerService extends MediaBrowserService {
             mAlbumRate = Math.max(0.5f, Math.min(2.5f, rate));
             mFileRate = mAlbumRate;
             mFileLoop = !"off".equals(loop);
-            mFileOut = fin;
-            ensureSession();
-            // ① 整库音频已存在（同词库 + 同参数）：直接用单个文件播放，真实进度条 / 可拖动 / 可上下首
-            // v3.9.1：尊重 JS 下发的起始词序号，避免从词库中间起播却总从第 1 词开始
-            int startIdx = root.optInt("index", 0);
-            if (startIdx < 0) startIdx = 0;
-            if (startIdx >= list.size()) startIdx = 0;
-            if (fin.exists() && fin.length() > 1000 && idxF.exists() && loadFileStarts(idxF, list.size())) {
-                mAlbumMode = true;
-                mFileMode = true;
-                mAlbumIndex = startIdx;
-                mFileIndex = -1;
-                mPaused = false;
-                mZhPendingUtt = "";
-                mTitle = list.get(startIdx).word;
-                mArtist = shortMeaning(list.get(startIdx).meaning);
-                mAlbum = name;
-                ensureSession();
-                claimMediaButton();
-                requestFocus();
-                playBuiltFileAt(fin, (int) mFileStarts[startIdx]);
-                return;
-            }
-            // ② 首次播放该参数组合：先用逐词模式【立即出声】（不再让用户干等整库合成），
-            //    同时后台静默合成整库音频，下次进入同一词库即获得单文件播放能力。
-            mAlbumMode = true;
-            mFileMode = false;
             mAlbumIndex = startIdx;
             mPaused = false;
-            mZhPendingUtt = "";
-            mFileStarts = new long[list.size()];
-            mBuildCancel = false;
-            final ArrayList<AlbumWord> fList = list;
-            final int gen = mBuildGen;
-            final String jsonToStart = parsed;
+            mHasPlayed = true;
+            mTitle = list.get(startIdx).word;
+            mArtist = shortMeaning(list.get(startIdx).meaning);
+            sPosition = 0;
+            sDuration = 0;
             mPrefetchedUpto = -1;
-            mZhEdgeOk = 0;
-            mZhFallback = 0;
-            startAlbum(jsonToStart);
-            mBuildThread = new Thread(new Runnable() {
-                @Override public void run() { buildAlbumWav(gen, fList, fin, idxF); }
-            }, "album-build");
-            mBuildThread.start();
-            emit("", "album_build_start");
+            mWordCfgKey = mCfgEnRepeat + "|" + mCfgZhRepeat + "|" + mCfgOrder + "|"
+                    + mCfgInnerGapMs + "|" + mCfgWordGapMs + "|" + mCfgZhSource + "|"
+                    + mCfgZhVoice + "|sr" + OUT_SR;
+            mBuildCancel = false;
+            requestFocus();
+            acquireWakeLock();
+            updateNotification();
+            mCast.start(list, startIdx, name, mFileLoop, mAlbumRate);
+            emit("", "album_index:" + startIdx);
         } catch (Throwable e) {
-            Log.e(TAG, "startAlbumFile failed", e);
+            Log.e(TAG, "startWordCast failed", e);
+        }
+    }
+
+    /** v4.0.0：合成单个词的音频文件（英文×N + 间隔 + 中文×M + 词间静音），带磁盘缓存 */
+    private File wordWavFor(int idx) {
+        try {
+            if (mAlbumWords == null || idx < 0 || idx >= mAlbumWords.size()) return null;
+            AlbumWord w = mAlbumWords.get(idx);
+            String ck = sha1(mWordCfgKey + "|" + w.key + "|" + (w.word == null ? "" : w.word)
+                    + "|" + (w.zhText == null ? "" : w.zhText));
+            File out = new File(mAlbumWavDir, "w_" + ck + ".wav");
+            if (out.exists() && out.length() > 200) return out;
+            File tmp = new File(mAlbumWavDir, "w_" + ck + ".tmp");
+            java.io.RandomAccessFile raf = null;
+            try {
+                raf = new java.io.RandomAccessFile(tmp, "rw");
+                raf.setLength(0);
+                raf.seek(44);
+                boolean enSilent = false;
+                for (int rep = 0; rep < mCfgEnRepeat; rep++) {
+                    if (mBuildCancel) { raf.close(); tmp.delete(); return null; }
+                    File enF = new File(mAlbumCacheDir, "en_" + w.key + ".mp3");
+                    boolean ok = (enF.exists() && enF.length() > 200) || ensureEnAudio(w);
+                    if (ok) ok = appendAudioPcm(raf, enF);
+                    if (!ok) { enSilent = true; appendSilence(raf, 700); }
+                    if (rep < mCfgEnRepeat - 1 && mCfgInnerGapMs > 0) appendSilence(raf, mCfgInnerGapMs);
+                }
+                if (!"en".equals(mCfgOrder) && mCfgZhRepeat > 0) {
+                    if (mCfgInnerGapMs > 0 && !enSilent) appendSilence(raf, mCfgInnerGapMs);
+                    for (int rep = 0; rep < mCfgZhRepeat; rep++) {
+                        if (mBuildCancel) { raf.close(); tmp.delete(); return null; }
+                        boolean ok = appendZhAudio(raf, w) || (ensureZhAudio(w) && appendZhAudio(raf, w));
+                        if (!ok) appendSilence(raf, 600);
+                        if (rep < mCfgZhRepeat - 1 && mCfgInnerGapMs > 0) appendSilence(raf, mCfgInnerGapMs);
+                    }
+                }
+                appendSilence(raf, Math.max(250, Math.min(3000, mCfgWordGapMs)));
+                writeWavHeader(raf);
+                raf.close();
+                raf = null;
+                if (out.exists()) out.delete();
+                if (!tmp.renameTo(out)) { tmp.delete(); return null; }
+                return out;
+            } catch (Throwable e) {
+                try { if (raf != null) raf.close(); } catch (Throwable ignored) {}
+                try { tmp.delete(); } catch (Throwable ignored) {}
+                return null;
+            }
+        } catch (Throwable e) {
+            return null;
         }
     }
 
