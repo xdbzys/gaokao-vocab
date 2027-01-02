@@ -1,11 +1,11 @@
 {
   "version": "4.0.1",
-  "versionCode": 396,
+  "versionCode": 397,
   "webUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html",
   "webGzUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/index.html.gz",
   "apkUrl": "https://github.com/xdbzys/gaokao-vocab/releases/latest/download/app-release.apk",
   "apkUrlCdn": "https://cdn.jsdelivr.net/gh/xdbzys/gaokao-vocab@master/gaokao-vocab.apk",
-  "apkSize": 4708994,
-  "apkSha256": "aee2f46f468a54e150f3f87ab856e293046f6d39453ea68f658965541b1198f9",
-  "changelog": "【v4.0.1】防闪退专项 + 全链路诊断\n· 听读 · 防闪退专项：全局崩溃兜底 + 播放服务多级防护，任何机型上的播放异常不再导致应用闪退\n· 听读 · 自动回退：系统播放内核（Media3）无响应或初始化失败时，6 秒内自动切换到应用内逐词播放，保证听读永远能听\n· 诊断 · 闪退原因可见：崩溃日志自动落盘，下次启动展示异常摘要；播放链路错误实时提示，不再无声无息\n· 修复 · 播放内核初始化失败时静默无反应的问题；队列读取失败、内核不可用都会给出明确提示\n· 优化 · 播放服务启动与控制指令全链路 try/catch 兜底，配合本地 Robolectric 冒烟测试回归验证\n"
+  "apkSize": 7582061,
+  "apkSha256": "b31f9344859140697eb6dbfea451aa17fe994dbcba4772d0a8b3ef9581baa65c",
+  "changelog": "【v4.0.1】防闪退专项 + 全链路诊断\n· 听读 · 防闪退专项：全局崩溃兜底 + 播放服务多级防护，任何机型上的播放异常不再导致应用闪退\n· 听读 · 自动回退：系统播放内核（Media3）无响应或初始化失败时，6 秒内自动切换到应用内逐词播放，保证听读永远能听\n· 诊断 · 闪退原因可见：崩溃日志自动落盘，下次"
 }
