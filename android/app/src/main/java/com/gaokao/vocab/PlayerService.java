@@ -1360,6 +1360,11 @@ public class PlayerService extends MediaBrowserService {
             if (dur > 0) actions |= PlaybackState.ACTION_SEEK_TO;
             if (mAlbumWords != null && !mAlbumWords.isEmpty()) actions |= PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM;
             b.setActions(actions);
+            if (mQueueStart >= 0 && mAlbumWords != null && !mAlbumWords.isEmpty()) {
+                int cur = mFileMode ? Math.max(0, mFileIndex) : Math.max(0, mAlbumIndex);
+                if (cur >= mAlbumWords.size()) cur = mAlbumWords.size() - 1;
+                if (cur >= mQueueStart && cur < mQueueEnd) b.setActiveQueueItemId(cur - mQueueStart);
+            }
             // v3.9.4：PlaybackState 的播放速率始终上报真实倍速（暂停由 state 表达），
             // 旧实现暂停时传 0f，会让读取 playbackSpeed 的车机/表盘显示 0 倍速。
             float speed = mFileMode ? mFileRate : (mAlbumMode ? mAlbumRate : mRate);
@@ -1387,8 +1392,7 @@ public class PlayerService extends MediaBrowserService {
             if (cur == mLastQueueCur) return;
             mLastQueueCur = cur;
             if (mQueueStart >= 0 && cur >= mQueueStart + 10 && cur < mQueueEnd - 10) {
-                mSession.setActiveQueueItemId(cur - mQueueStart);
-                return;
+                return; // 当前词仍在窗口内；activeQueueItemId 由 PlaybackState 每 500ms 同步
             }
             int start = Math.max(0, cur - 15);
             int end = Math.min(total, start + 60);
@@ -1405,7 +1409,6 @@ public class PlayerService extends MediaBrowserService {
             }
             mSession.setQueueTitle(mAlbum);
             mSession.setQueue(q);
-            mSession.setActiveQueueItemId(cur - start);
             mQueueStart = start;
             mQueueEnd = end;
         } catch (Throwable ignored) {}
