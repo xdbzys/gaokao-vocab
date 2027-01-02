@@ -584,6 +584,23 @@ public class MainActivity extends Activity {
                 try { return PlayerService.mediaDiagJson(MainActivity.this); } catch (Throwable ignored) { return "{}"; }
             }
 
+            /** v3.9.4：原生定时关闭（分钟，0 = 取消）；锁屏 / WebView 冻结时依然生效 */
+            @JavascriptInterface
+            public void setSleepTimer(int minutes) {
+                try {
+                    Intent i = new Intent(MainActivity.this, PlayerService.class);
+                    i.setAction(PlayerService.ACTION_SLEEP_TIMER);
+                    i.putExtra(PlayerService.EXTRA_SLEEP_MINUTES, Math.max(0, Math.min(180, minutes)));
+                    startServiceCompat(i);
+                } catch (Throwable ignored) {}
+            }
+
+            /** v3.9.4：查询定时关闭剩余秒数，供 JS 回前台时校准倒计时 */
+            @JavascriptInterface
+            public int sleepTimerRemaining() {
+                try { return PlayerService.peekSleepRemainingSec(); } catch (Throwable ignored) { return 0; }
+            }
+
             /** v3.9.1：仅同步队列元数据与当前索引，不重启正在播放的音频 */
             @JavascriptInterface
             public void updateQueue(final String json) {

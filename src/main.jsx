@@ -104,7 +104,7 @@ async function getTesseractCreateWorker() {
 /* ============================
    APP 版本常量
    ============================ */
-const APP_VERSION = '3.9.3';
+const APP_VERSION = '3.9.4';
 
 // v3.1.0 内置更新日志改为按需加载（离线兜底），见挂载时的动态 import
 let BUILTIN_CHANGELOG = [];
@@ -116,7 +116,7 @@ const CHANGELOG_TOTAL = 79;
 // 现与 APP_VERSION 严格对齐到同一版本；CI 新增「源码/清单版本一致性」门禁，
 // 此后任何发版都必须三处（本文件 APP_VERSION_CODE、build.gradle、app-update.json）同步，
 // 否则流水线直接失败，杜绝再次脱节。
-const APP_VERSION_CODE = 393;
+const APP_VERSION_CODE = 394;
 // v2.43.0 更新渠道修复：Gitee raw 大文件经常被 WAF/302 签名拦截导致"无法更新"
 // 改为 GitHub Releases 直链优先（CI 每次构建自动上传），Gitee 与 Pages 作后备
 // v2.72.1 下载主源修正：实测 jsDelivr 的 @master APK 会滞后（缓存最长 12 小时，
@@ -5774,7 +5774,10 @@ function App() {
   const [seekDragging, setSeekDragging] = useState(false);
   const [seekDraft, setSeekDraft] = useState(0);
   const sleepTimerRef = useRef(null);
+  const sleepDeadlineRef = useRef(0);
+  const sleepTickRef = useRef(null);
   const [sleepTimer, setSleepTimer] = useState(0);
+  const [sleepRemainSec, setSleepRemainSec] = useState(0);
   const seekDraftRef = useRef(0);
   const seekDraggingRef = useRef(false);
   const notifAskedRef = useRef(false);
@@ -6892,19 +6895,48 @@ function App() {
     } catch (e) {}
   };
 
-  const toggleSleepTimer = function (mins) {
+  // v3.9.4：定时关闭交给前台服务持有（WebView 锁屏冻结时 JS setTimeout 会停摆），
+  // JS 只负责倒计时展示与网页版降级；原生到期通过 sleep_timer_fired 回传。
+  const clearSleepUI = function () {
     if (sleepTimerRef.current) { clearTimeout(sleepTimerRef.current); sleepTimerRef.current = null; }
+    if (sleepTickRef.current) { clearInterval(sleepTickRef.current); sleepTickRef.current = null; }
+    sleepDeadlineRef.current = 0;
+    setSleepTimer(0);
+    setSleepRemainSec(0);
+  };
+  const startSleepUI = function (mins, deadline) {
+    clearSleepUI();
+    if (mins <= 0) return;
+    sleepDeadlineRef.current = deadline || (Date.now() + mins * 60000);
     setSleepTimer(mins);
-    if (mins > 0) {
+    setSleepRemainSec(Math.max(1, Math.ceil((sleepDeadlineRef.current - Date.now()) / 1000)));
+    // 仅网页版（无原生播放器）依赖 JS 定时器兜底
+    if (!listenSystemPlayerOn()) {
       sleepTimerRef.current = setTimeout(function () {
         try { if (listenPlayingRef.current && !listenPausedRef.current) pauseListen(); } catch (e) {}
-        setSleepTimer(0);
-        sleepTimerRef.current = null;
+        clearSleepUI();
         try { appTip('定时时间到，听读已暂停', '定时关闭'); } catch (e) {}
-      }, mins * 60000);
+      }, Math.max(100, sleepDeadlineRef.current - Date.now()));
     }
+    sleepTickRef.current = setInterval(function () {
+      if (!sleepDeadlineRef.current) return;
+      const rest = Math.ceil((sleepDeadlineRef.current - Date.now()) / 1000);
+      if (rest <= 0) { clearSleepUI(); return; }
+      setSleepRemainSec(rest);
+    }, 1000);
   };
-  useEffect(() => function () { if (sleepTimerRef.current) { clearTimeout(sleepTimerRef.current); sleepTimerRef.current = null; } }, []);
+  const toggleSleepTimer = function (mins) {
+    try {
+      if (window.NativePlayer && typeof window.NativePlayer.setSleepTimer === 'function') {
+        window.NativePlayer.setSleepTimer(mins || 0);
+      }
+    } catch (e) {}
+    if (mins > 0) startSleepUI(mins); else clearSleepUI();
+  };
+  useEffect(() => function () {
+    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
+    if (sleepTickRef.current) clearInterval(sleepTickRef.current);
+  }, []);
 
   // v3.9.1：从原生拉取真实播放状态（切后台 / 锁屏恢复时对齐 UI，避免状态漂移）
   const syncNativePlaybackState = function () {
@@ -6916,6 +6948,12 @@ function App() {
       if (window.NativePlayer && typeof window.NativePlayer.getPlaybackState === 'function') {
         const raw = window.NativePlayer.getPlaybackState();
         if (raw && window.onNativePlaybackState) window.onNativePlaybackState(raw);
+      }
+      // v3.9.4：回前台时以原生剩余秒数校准定时关闭（WebView 冻结期间 JS 计时停摆）
+      if (window.NativePlayer && typeof window.NativePlayer.sleepTimerRemaining === 'function') {
+        const rem = window.NativePlayer.sleepTimerRemaining() || 0;
+        if (rem > 0 && !sleepDeadlineRef.current) startSleepUI(Math.ceil(rem / 60), Date.now() + rem * 1000);
+        else if (rem <= 0 && sleepDeadlineRef.current) clearSleepUI();
       }
     } catch (e) {}
   };
@@ -7007,7 +7045,9 @@ function App() {
       };
     } catch (e) {}
     if ('mediaSession' in navigator) try {  /* v3.0.1：耳机控制 handler 无条件注册，不再依赖 listenCurrent */
-      if (window.MediaMetadata) {
+      // v3.9.4：metadata 单独判空。旧代码直接读 listenCurrent.term，空队列时抛错会
+      // 跳过后面所有 setActionHandler 注册，导致网页版系统播控按钮失效。
+      if (window.MediaMetadata && listenCurrent) {
         navigator.mediaSession.metadata = new window.MediaMetadata({
           title: listenCurrent.term || '背群英 · 听读',
           artist: listenCurrent.meaning || '',
@@ -7092,6 +7132,33 @@ function App() {
               else setMediaBlocked(dg.reason || (!dg.perm ? '未授予通知权限' : (!dg.notif ? '系统把本应用的通知关掉了' : '通知渠道被关闭')));
             }
           } catch (e) {}
+          return;
+        }
+        // v3.9.4：系统控制中心 / 车机改倍速时，同步前端倍速显示（不再反向下发指令）
+        if (typeof action === 'string' && action.indexOf('rate:') === 0) {
+          const rr = parseFloat(action.slice('rate:'.length));
+          if (isFinite(rr) && rr >= 0.5 && rr <= 2.5) {
+            try {
+              const next = { ...listenCfgRef.current, rate: Math.round(rr * 100) / 100 };
+              listenCfgRef.current = next;
+              setListenCfg(next);
+              localStorage.setItem(LISTEN_CFG_KEY, JSON.stringify(next));
+            } catch (e) {}
+          }
+          return;
+        }
+        // v3.9.4：原生定时关闭到期 / 状态回传（后台冻结时 JS 定时器已停摆）
+        if (action === 'sleep_timer_fired') {
+          clearSleepUI();
+          try { appTip('定时时间到，听读已暂停', '定时关闭'); } catch (e) {}
+          return;
+        }
+        if (typeof action === 'string' && action.indexOf('sleep_timer:') === 0) {
+          const mm = parseInt(action.slice('sleep_timer:'.length), 10);
+          if (!isNaN(mm)) {
+            if (mm > 0 && !sleepDeadlineRef.current) startSleepUI(mm, Date.now() + mm * 60000);
+            else if (mm <= 0 && sleepDeadlineRef.current) clearSleepUI();
+          }
           return;
         }
         if (typeof action === 'string' && action.indexOf('tts_engine:') === 0) {
@@ -10264,7 +10331,7 @@ function App() {
               {listenCfg.rate.toFixed(2)}x
             </button>
             <button className={listenCfg.shuffle ? 'on' : ''} onClick={() => updateListenCfg({ shuffle: !listenCfg.shuffle })}>随机</button>
-            <button className={listenShowTimer ? 'on' : (sleepTimer > 0 ? 'on' : '')} onClick={() => toggleListenPanel('timer')}>{sleepTimer > 0 ? (sleepTimer + ' 分钟') : '定时'}</button>
+            <button className={listenShowTimer ? 'on' : (sleepTimer > 0 ? 'on' : '')} onClick={() => toggleListenPanel('timer')}>{sleepTimer > 0 ? (Math.max(1, Math.ceil(sleepRemainSec / 60)) + ' 分钟') : '定时'}</button>
             <button className={listenShowCfg ? 'on' : ''} onClick={() => toggleListenPanel('cfg')}>参数</button>
             <button className={listenShowMp3 ? 'on' : ''} onClick={() => toggleListenPanel('mp3')}>MP3</button>
             <button className={listenShowPL ? 'on' : ''} onClick={() => toggleListenPanel('pl')}>列表</button>
@@ -10282,7 +10349,7 @@ function App() {
                   <button key={m} className={sleepTimer === m ? 'on' : ''} onClick={() => { toggleSleepTimer(m); if (m > 0) setListenPanel(null); }}>{m === 0 ? '关闭' : m + ' 分钟'}</button>
                 ))}
               </div>
-              <div className="lpPanelHint">{sleepTimer > 0 ? ('将在 ' + sleepTimer + ' 分钟后自动暂停播放') : '到点自动暂停，适合睡前/通勤听读'}</div>
+              <div className="lpPanelHint">{sleepTimer > 0 ? ('剩余 ' + Math.floor(sleepRemainSec / 60) + ':' + String(sleepRemainSec % 60).padStart(2, '0') + ' 后自动暂停播放（锁屏 / 后台同样生效）') : '到点自动暂停，锁屏与后台同样生效，适合睡前/通勤听读'}</div>
             </div>
           )}
 

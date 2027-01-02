@@ -101,6 +101,9 @@ public class PlayerService extends MediaBrowserService {
     // v3.9.1：原生作为播放状态事实源，JS 可更新队列元数据 / 主动拉取状态快照
     public static final String ACTION_QUEUE = "com.gaokao.vocab.player.QUEUE";
     public static final String ACTION_STATE = "com.gaokao.vocab.player.STATE";
+    // v3.9.4：原生定时关闭（WebView 锁屏冻结时 JS setTimeout 不可靠，由前台服务持有）
+    public static final String ACTION_SLEEP_TIMER = "com.gaokao.vocab.player.SLEEP_TIMER";
+    public static final String EXTRA_SLEEP_MINUTES = "sleep_minutes";
 
 
     private static final String TAG = "GaokaoPlayer";
@@ -176,6 +179,13 @@ public class PlayerService extends MediaBrowserService {
     /** v3.9.3：会话元数据缓存键。旧实现每 500ms 重建一次 Metadata（含 512px 封面位图）
      *  并反复 setMetadata，既浪费 CPU，也会让部分 ROM 的系统媒体卡片闪烁/重建。 */
     private String mSessionMetaKey = "";
+    /** v3.9.4：媒体会话队列滑动窗口（60 项），避免数千词全量下发 */
+    private int mQueueStart = -1;
+    private int mQueueEnd = -1;
+    private int mLastQueueCur = -1;
+    private long mSleepEndAt = 0L;
+    private Runnable mSleepTask = null;
+    private long mLastNotifProgressAt = 0L;
 
     // ===== v2.64.0 Album 整库连续播放 =====
     private static class AlbumWord {
@@ -295,6 +305,14 @@ public class PlayerService extends MediaBrowserService {
                 }
             } catch (Throwable ignored) {
             }
+            // v3.9.4：每 3 秒刷新一次通知栏进度条；只在播放中刷新，避免暂停/待机空耗
+            try {
+                long now = System.currentTimeMillis();
+                if (!mPaused && mInForeground && now - mLastNotifProgressAt >= 3000L) {
+                    mLastNotifProgressAt = now;
+                    refreshNotificationOnly();
+                }
+            } catch (Throwable ignored) {}
             if (mHandler != null) mHandler.postDelayed(this, 500);
         }
     };
@@ -363,8 +381,14 @@ public class PlayerService extends MediaBrowserService {
         // 启动后若不调 startForeground，系统直接抛 RemoteServiceException（无故闪退根源）。
         startForegroundCompat();
         if (ACTION_STOP.equals(action)) {
+            clearSleepTimer();
             nativeStopAll();
             return START_NOT_STICKY;
+        }
+        // v3.9.4：原生定时关闭（0 = 取消），锁屏 / WebView 冻结时仍准时暂停
+        if (ACTION_SLEEP_TIMER.equals(action)) {
+            setSleepTimer(intent.getIntExtra(EXTRA_SLEEP_MINUTES, 0));
+            return START_STICKY;
         }
         if (ACTION_PAUSE.equals(action)) {
             pauseInternal();
@@ -377,6 +401,7 @@ public class PlayerService extends MediaBrowserService {
         if (ACTION_SEEK.equals(action)) {
             int pos = intent.getIntExtra(EXTRA_SEEK, 0);
             seekInternal(pos);
+            syncFileWordIndex(pos);
             return START_STICKY;
         }
         if (ACTION_MEDIA.equals(action)) {
@@ -536,6 +561,7 @@ public class PlayerService extends MediaBrowserService {
 
     @Override
     public void onDestroy() {
+        clearSleepTimer();
         sRunning = false;
         sInst = null;
         if (mNoisyReceiver != null) {
@@ -981,8 +1007,33 @@ public class PlayerService extends MediaBrowserService {
         emit("", delta > 0 ? "nexttrack" : "previoustrack");
     }
 
+    /** v3.9.4：系统媒体队列点选 / 按 mediaId 跳到指定词 */
+    private void jumpToQueueIndex(int idx) {
+        if (mAlbumWords == null || idx < 0 || idx >= mAlbumWords.size()) return;
+        if (mFileMode) {
+            if (mFileStarts != null && idx < mFileStarts.length) {
+                int ms = (int) mFileStarts[idx];
+                if (mPlayer == null || !mHasPlayed) {
+                    if (mFileOut != null && mFileOut.exists()) playBuiltFileAt(mFileOut, ms);
+                } else {
+                    seekFileToWord(idx);
+                }
+                syncFileWordIndex(ms);
+            }
+        } else if (mAlbumMode) {
+            mPaused = false;
+            stopAlbumWord();
+            playAlbumWord(idx);
+            claimMediaButton();
+            requestFocus();
+        }
+        updateSessionState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
+        emitPlaybackState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
+    }
+
     /** 停止：释放播放器 / 焦点 / 唤醒锁 / 前台通知，并通知 JS 复位界面 */
     private void nativeStopAll() {
+        clearSleepTimer();
         try { stopAlbumWord(); } catch (Throwable ignored) {}
         mAlbumMode = false;
         mFileMode = false;
@@ -1006,6 +1057,47 @@ public class PlayerService extends MediaBrowserService {
             if (nm != null) nm.cancel(NOTIFY_ID);
         } catch (Throwable ignored) {}
         stopSelf();
+    }
+
+    /** v3.9.4：原生定时关闭。到点只暂停（不撤媒体卡片），并把事件回传 JS 复位定时状态 */
+    private void setSleepTimer(int minutes) {
+        clearSleepTimer();
+        if (minutes <= 0) {
+            emit("", "sleep_timer:0");
+            return;
+        }
+        long ms = Math.min(180L, (long) minutes) * 60000L;
+        mSleepEndAt = System.currentTimeMillis() + ms;
+        final long endAt = mSleepEndAt;
+        mSleepTask = new Runnable() {
+            @Override public void run() {
+                synchronized (PlayerService.class) {
+                    if (mSleepTask != this) return;
+                    mSleepTask = null;
+                    mSleepEndAt = 0L;
+                }
+                if (sRunning && !mPaused) pauseInternal();
+                emit("", "sleep_timer_fired");
+                emit("", "sleep_timer:0");
+            }
+        };
+        if (mHandler != null) mHandler.postDelayed(mSleepTask, ms);
+        emit("", "sleep_timer:" + minutes);
+    }
+
+    private void clearSleepTimer() {
+        synchronized (PlayerService.class) {
+            if (mSleepTask != null && mHandler != null) mHandler.removeCallbacks(mSleepTask);
+            mSleepTask = null;
+            mSleepEndAt = 0L;
+        }
+    }
+
+    /** 供 JS 回前台时按真实剩余时间对齐定时关闭（WebView 冻结期间 JS 定时器不可靠） */
+    public static int peekSleepRemainingSec() {
+        long end = sInst == null ? 0L : sInst.mSleepEndAt;
+        if (end <= 0L) return 0;
+        return (int) Math.max(0L, (end - System.currentTimeMillis() + 999L) / 1000L);
     }
 
     /** JS 侧队列变化时只更新元数据与当前索引，不重启正在播放的音频 */
@@ -1144,20 +1236,58 @@ public class PlayerService extends MediaBrowserService {
 
                 @Override public void onSkipToPrevious() { mediaAction("previoustrack"); }
 
+                // v3.9.4：Android 11+ 系统控制中心 / 车机 / Wear OS 的倍速控制
+                @Override public void onSetPlaybackSpeed(float speed) {
+                    if (speed <= 0f) return;
+                    float r = Math.max(0.5f, Math.min(2.5f, speed));
+                    mRate = r;
+                    if (mAlbumMode) mAlbumRate = r;
+                    if (mFileMode) mFileRate = r;
+                    applyRate();
+                    updateSessionState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
+                    emit("", "rate:" + r);
+                }
+
+                // v3.9.4：媒体队列点选（控制中心 / Android Auto / Wear OS 曲目列表）
+                @Override public void onSkipToQueueItem(long queueId) {
+                    if (queueId < 0 || mAlbumWords == null) return;
+                    int idx = (mQueueStart >= 0 ? mQueueStart : 0) + (int) queueId;
+                    if (idx >= mAlbumWords.size()) return;
+                    jumpToQueueIndex(idx);
+                }
+
+                @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
+                    if (mediaId != null && mediaId.startsWith("word:")) {
+                        try {
+                            int idx = Integer.parseInt(mediaId.substring(5));
+                            if (mAlbumWords != null && idx >= 0 && idx < mAlbumWords.size()) {
+                                jumpToQueueIndex(idx);
+                                return;
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                    mediaAction("play");
+                }
+
                 @Override
                 public void onSeekTo(long pos) {
+                    int ms = (int) Math.max(0L, pos);
                     if (mFileMode) {
-                        seekInternal((int) pos);
-                        syncFileWordIndex((int) pos);
-                    } else if (mAlbumMode) {
-                        int idx = (int) (pos / mAlbumAvgMs);
+                        seekInternal(ms);
+                        syncFileWordIndex(ms);
+                    } else if (mAlbumMode && !mAlbumWords.isEmpty()) {
+                        int idx = (int) (ms / Math.max(1, mAlbumAvgMs));
                         if (idx < 0) idx = 0;
                         if (idx >= mAlbumWords.size()) idx = mAlbumWords.size() - 1;
                         stopAlbumWord();
                         playAlbumWord(idx);
                     } else {
-                        seekInternal((int) pos);
+                        seekInternal(ms);
                     }
+                    // 控制中心拖动后立刻把进度回传 JS，不等 500ms 下一次轮询
+                    sPosition = ms;
+                    if (sDuration <= 0) sDuration = mDuration;
+                    emit("", "progress:" + sPosition + ":" + sDuration);
                     emitPlaybackState(mPaused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING);
                 }
             });
@@ -1208,7 +1338,7 @@ public class PlayerService extends MediaBrowserService {
                 }
             }
             int dur = mDuration > 0 ? mDuration : 0;
-            applySessionState(state, pos, dur, mPaused ? 0f : mRate);
+            applySessionState(state, pos, dur);
             applySessionMetadata(dur);
             emitPlaybackState(state);
         } catch (Throwable ignored) {
@@ -1216,7 +1346,7 @@ public class PlayerService extends MediaBrowserService {
     }
 
     /** v3.9.3：只更新会话播放状态（每 500ms 一条），不重建 Metadata。 */
-    private void applySessionState(int state, int pos, int dur, float speed) {
+    private void applySessionState(int state, int pos, int dur) {
         if (mSession == null) return;
         try {
             PlaybackState.Builder b = new PlaybackState.Builder();
@@ -1225,9 +1355,15 @@ public class PlayerService extends MediaBrowserService {
                     | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_STOP
                     | PlaybackState.ACTION_SKIP_TO_NEXT
-                    | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+                    | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                    | PlaybackState.ACTION_SET_PLAYBACK_SPEED;
             if (dur > 0) actions |= PlaybackState.ACTION_SEEK_TO;
+            if (mAlbumWords != null && !mAlbumWords.isEmpty()) actions |= PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM;
             b.setActions(actions);
+            // v3.9.4：PlaybackState 的播放速率始终上报真实倍速（暂停由 state 表达），
+            // 旧实现暂停时传 0f，会让读取 playbackSpeed 的车机/表盘显示 0 倍速。
+            float speed = mFileMode ? mFileRate : (mAlbumMode ? mAlbumRate : mRate);
+            if (speed <= 0f) speed = 1f;
             // 4 参数 setState（带速率与时间戳）仅 API 29+ 才有，低版本用 3 参数重载
             if (Build.VERSION.SDK_INT >= 29) {
                 b.setState(state, pos, speed, System.currentTimeMillis());
@@ -1239,10 +1375,47 @@ public class PlayerService extends MediaBrowserService {
         }
     }
 
+    /** v3.9.4：向系统控制中心 / Android Auto / Wear OS 暴露「当前词附近」的可选队列。
+     *  词库常达数千词，全量下发 QueueItem 开销过大，故只维护 60 项滑动窗口，
+     *  且仅当窗口需要移动时重建，平时只轻量更新 activeQueueItemId。 */
+    private void syncSessionQueue() {
+        if (mSession == null || mAlbumWords == null || mAlbumWords.isEmpty()) return;
+        try {
+            int total = mAlbumWords.size();
+            int cur = mFileMode ? Math.max(0, mFileIndex) : Math.max(0, mAlbumIndex);
+            if (cur >= total) cur = total - 1;
+            if (cur == mLastQueueCur) return;
+            mLastQueueCur = cur;
+            if (mQueueStart >= 0 && cur >= mQueueStart + 10 && cur < mQueueEnd - 10) {
+                mSession.setActiveQueueItemId(cur - mQueueStart);
+                return;
+            }
+            int start = Math.max(0, cur - 15);
+            int end = Math.min(total, start + 60);
+            if (end - start < 60) start = Math.max(0, end - 60);
+            ArrayList<MediaSession.QueueItem> q = new ArrayList<MediaSession.QueueItem>();
+            for (int i = start; i < end; i++) {
+                AlbumWord aw = mAlbumWords.get(i);
+                MediaDescription.Builder d = new MediaDescription.Builder();
+                d.setMediaId("word:" + i);
+                d.setTitle(aw.word);
+                d.setSubtitle(shortMeaning(aw.meaning));
+                d.setDescription(mAlbum);
+                q.add(new MediaSession.QueueItem(d.build(), i - start));
+            }
+            mSession.setQueueTitle(mAlbum);
+            mSession.setQueue(q);
+            mSession.setActiveQueueItemId(cur - start);
+            mQueueStart = start;
+            mQueueEnd = end;
+        } catch (Throwable ignored) {}
+    }
+
     /** v3.9.3：元数据只在 标题/释义/词库/时长 真正变化时重建并提交。 */
     private void applySessionMetadata(int dur) {
         if (mSession == null) return;
         try {
+            syncSessionQueue();
             String key = (mTitle == null ? "" : mTitle) + "|" + (mArtist == null ? "" : mArtist)
                     + "|" + (mAlbum == null ? "" : mAlbum) + "|" + dur;
             if (key.equals(mSessionMetaKey)) return;
@@ -1367,6 +1540,9 @@ public class PlayerService extends MediaBrowserService {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setColor(0xFF2563EB);
+        // v3.9.4：通知栏 / 锁屏显示真实播放进度条（与音乐 App 一致，可看进度）
+        int progMax = sDuration > 0 ? sDuration : 0;
+        nb.setProgress(progMax, Math.max(0, Math.min(progMax, sPosition)), false);
         // v2.74.0：媒体通知的标准属性。缺 category / visibility 时，vivo 控制中心的
         // 「媒体播控」卡片不会把这条通知认作播放器，只当成普通通知折叠掉。
         if (Build.VERSION.SDK_INT >= 21) {
@@ -1412,13 +1588,18 @@ public class PlayerService extends MediaBrowserService {
         return nb.build();
     }
 
-    private void updateNotification() {
+    /** v3.9.4：仅刷新通知（进度条），不重复向 JS 发送媒体诊断 */
+    private void refreshNotificationOnly() {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
             nm.notify(NOTIFY_ID, buildNotification());
         } catch (Throwable ignored) {
         }
+    }
+
+    private void updateNotification() {
+        refreshNotificationOnly();
         reportMediaDiag();
     }
 
@@ -2145,7 +2326,7 @@ public class PlayerService extends MediaBrowserService {
     private void updateAlbumState(int state, int pos, int dur) {
         if (mSession == null) return;
         try {
-            applySessionState(state, pos, dur, mPaused ? 0f : mAlbumRate);
+            applySessionState(state, pos, dur);
             applySessionMetadata(dur);
             emitPlaybackState(state);
         } catch (Throwable ignored) {}
